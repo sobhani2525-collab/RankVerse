@@ -13,9 +13,7 @@ import { labelLines } from "@/lib/graph-label";
  * The "orbit" drawing of one ego graph: centre in the middle, its titles on
  * an inner ring, people and genres on an outer one, curved links between
  * them (the rest dim only while a star is hovered), and a hover card that
- * links to each node's page. Shared by the home hero (HeroConstellation)
- * and the movie / series page's OVERVIEW graph (EntityOverviewGraph); what
- * a click on a star does is up to the caller.
+ * links to each node's page. The caller handles star selection.
  */
 
 interface PlacedNode {

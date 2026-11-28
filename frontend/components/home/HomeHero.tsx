@@ -1,4 +1,4 @@
-import HeroConstellation from "./HeroConstellation";
+import ConstellationExplorer from "@/components/graph/ConstellationExplorer";
 import HeroStarfield from "./HeroStarfield";
 import type { EgoGraph } from "@/lib/api";
 import CountUp from "./CountUp";
@@ -62,7 +62,7 @@ export default function HomeHero({
           </ul>
         </div>
       )}
-      <HeroConstellation
+      <ConstellationExplorer
         graphs={graphs}
         text={
           <div key="intro" className="relative z-10">

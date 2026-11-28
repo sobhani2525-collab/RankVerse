@@ -1,11 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import EgoSky, { SkyLegend, nameOf } from "@/components/graph/EgoSky";
-import { CenterCard } from "@/components/home/HeroShell";
-import { centerNodeOf, keepCredits } from "@/lib/hero-graph";
+import ConstellationExplorer from "@/components/graph/ConstellationExplorer";
 import { SectionHeading } from "@/components/list-detail/ui";
-import { EgoGraph, EgoNode, getEgoGraph } from "@/lib/api";
+import type { EgoGraph, EgoNode } from "@/lib/api";
 import { GenreSummary, PersonSummary } from "@/lib/types";
 
 type Credit = "directed_by" | "creator" | "acted_in";
@@ -62,11 +59,7 @@ function withPageCredits(graph: EgoGraph, people: OverviewPerson[], genres: Genr
   return { ...graph, nodes, edges };
 }
 
-/**
- * OVERVIEW on a movie / series page, as a graph: the home hero's orbit sky
- * (EgoSky) around this title, plus the home explorer's walk -- a click on a
- * person or title re-centres the sky on it, and one button leads back home.
- */
+/** Starts the shared constellation explorer at the title on this page. */
 export default function EntityOverviewGraph({
   self,
   initial,
@@ -78,59 +71,14 @@ export default function EntityOverviewGraph({
   people: OverviewPerson[];
   genres: GenreSummary[];
 }) {
-  const home = useMemo(
-    () => withPageCredits(initial ?? { center_id: self.id, nodes: [self], edges: [] }, people, genres),
-    [initial, self, people, genres]
-  );
-  const [trail, setTrail] = useState<EgoGraph[]>([home]);
-  const [loading, setLoading] = useState<string | null>(null);
-
-  const graph = trail[trail.length - 1];
-  const atHome = trail.length === 1;
-
-  async function explore(node: EgoNode) {
-    if (node.id === graph.center_id || loading) return;
-    const seen = trail.findIndex((g) => g.center_id === node.id);
-    if (seen >= 0) {
-      setTrail(trail.slice(0, seen + 1));
-      return;
-    }
-    setLoading(node.id);
-    try {
-      const next = await getEgoGraph(node.slug);
-      setTrail((t) => [...t, keepCredits(next, node)]);
-    } catch {
-      // The orbit stays where it was; the star's hover card still links to its page.
-    } finally {
-      setLoading(null);
-    }
-  }
-
-  if (home.nodes.length < 2) return null;
+  const graph = withPageCredits(initial ?? { center_id: self.id, nodes: [self], edges: [] }, people, genres);
 
   const typeFa = self.entity_type === "tv_series" ? "سریال" : "فیلم";
 
   return (
     <div>
       <SectionHeading en="OVERVIEW" fa={`نمای کلی ${typeFa}`} tone="text-gold" />
-      <div className="relative mt-4">
-        <div className="relative">
-          {!atHome && (
-            <button
-              type="button"
-              onClick={() => setTrail([home])}
-              className="absolute right-4 top-4 z-10 rounded-xl border border-white/10 bg-[#0A0F18]/70 px-3 py-1.5 text-xs text-muted backdrop-blur-md transition hover:border-gold/40 hover:text-ink sm:right-6 sm:top-6"
-            >
-              بازگشت به {nameOf(self)}
-            </button>
-          )}
-          <div className={`relative mx-auto w-full max-w-[760px] transition-opacity duration-300 ${loading ? "opacity-50" : ""}`}>
-            <EgoSky graph={graph} onSelect={explore} actionLabel="چرخاندن مدار دور آن" mobileTall bold fontScale={0.85} />
-          </div>
-          <SkyLegend compact />
-          <CenterCard center={centerNodeOf(graph)} className="mx-auto mt-4 flex max-w-[560px]" />
-        </div>
-      </div>
+      <ConstellationExplorer key={self.id} initialGraph={graph} />
     </div>
   );
 }

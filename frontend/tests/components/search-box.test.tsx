@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import SearchBox from "@/components/SearchBox";
-import HeroConstellation from "@/components/home/HeroConstellation";
+import EntityOverviewGraph from "@/components/EntityOverviewGraph";
+import ConstellationExplorer from "@/components/graph/ConstellationExplorer";
 import EgoSky from "@/components/graph/EgoSky";
 import type { EgoGraph, EgoNode, SearchResult } from "@/lib/api";
 
@@ -17,24 +18,35 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("shows loading, centers the galaxy on a search result, and returns along the path", async () => {
+it.each(["home", "movie", "tv_series"])("shows loading, recenters, and returns along the path on %s", async (surface) => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({
     matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
   const artist = { id: "1", slug: "artist", title: "Test Artist", title_fa: null, image_url: null };
-  const movie: EgoNode = { ...artist, id: "2", slug: "movie", title: "Test Movie", entity_type: "movie", role: "center", year: null, score: null };
+  const movie: EgoNode = { ...artist, id: "2", slug: "movie", title: "Test Movie", entity_type: surface === "tv_series" ? surface : "movie", role: "center", year: null, score: null };
   search.mockResolvedValue([{ ...artist, type: "person" }]);
   let finishGraph!: (graph: EgoGraph) => void;
   getGraph.mockImplementation(() => new Promise<EgoGraph>((resolve) => { finishGraph = resolve; }));
 
-  render(<HeroConstellation graphs={[{ center_id: movie.id, nodes: [movie], edges: [] }]} text={null} />);
-  const input = screen.getByRole("searchbox", { name: "جست‌وجو در کهکشان سینماگزین" });
-  fireEvent.change(input, { target: { value: "Artist" } });
-  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Test Artist هنرمند/ })); });
+  render(surface === "home"
+    ? <ConstellationExplorer graphs={[{ center_id: movie.id, nodes: [movie], edges: [] }]} text={null} />
+    : <EntityOverviewGraph self={movie} initial={{
+        center_id: movie.id,
+        nodes: [movie, { ...artist, entity_type: "person", role: "person", year: null, score: null }],
+        edges: [{ source: movie.id, target: artist.id, kind: "credit" }],
+      }} people={[]} genres={[]} />);
+  if (surface === "home") {
+    const input = screen.getByRole("searchbox", { name: "جست‌وجو در کهکشان سینماگزین" });
+    fireEvent.change(input, { target: { value: "Artist" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    fireEvent.click(screen.getByRole("button", { name: /Test Artist هنرمند/ }));
+    expect(search.mock.calls[0][2].scope).toBe("galaxy");
+  } else {
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Test Artist.*مرکز کن/ }));
+  }
 
-  expect(search.mock.calls[0][2].scope).toBe("galaxy");
   expect(getGraph).toHaveBeenCalledWith(artist.slug);
   expect(screen.getByRole("status")).toHaveTextContent("در حال بارگذاری گراف");
   await act(async () => finishGraph({
@@ -89,7 +101,7 @@ it("reuses the graph request started before a node click", async () => {
   const genre: EgoNode = { ...movie, id: "drama", slug: "drama", title: "Drama", entity_type: "genre", role: "genre" };
   let finishGraph!: (graph: EgoGraph) => void;
   getGraph.mockImplementation(() => new Promise<EgoGraph>((resolve) => { finishGraph = resolve; }));
-  render(<HeroConstellation graphs={[{ center_id: movie.id, nodes: [movie, genre], edges: [] }]} text={null} />);
+  render(<ConstellationExplorer graphs={[{ center_id: movie.id, nodes: [movie, genre], edges: [] }]} text={null} />);
   const node = screen.getByRole("button", { name: /درام.*مرکز کن/ });
   fireEvent.mouseEnter(node);
   await act(async () => { await vi.advanceTimersByTimeAsync(150); });
