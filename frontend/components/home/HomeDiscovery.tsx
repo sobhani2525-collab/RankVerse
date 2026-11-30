@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import SearchBox from "@/components/SearchBox";
 import { GRAPH_SECTION_ID } from "@/lib/graph-focus";
 import { getRankingsPage } from "@/lib/api";
+import { DETAIL_PATH_BY_TYPE } from "@/lib/entity-routes";
 import TonightChoices from "./TonightChoices";
 
 const shortcuts = [
@@ -37,8 +38,11 @@ export default function HomeDiscovery() {
           </div>
           <div id="tonight" className="min-w-0 scroll-mt-24 border-t border-violet-light/25 pt-3 sm:rounded-2xl sm:border sm:bg-[#0c1022]/50 sm:p-5 sm:backdrop-blur-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-4">
-              <h2 className="font-display text-2xl leading-tight text-ink">پیشنهاد برای امشب</h2>
-              <Link href={`#${GRAPH_SECTION_ID}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-teal hover:underline focus-visible:outline-gold">
+              <h2 className="flex items-center gap-2 font-display text-2xl leading-tight text-ink">
+                <span aria-hidden="true" className="shrink-0 text-xl leading-none">✨</span>
+                پیشنهاد برای امشب
+              </h2>
+              <Link href={`#${GRAPH_SECTION_ID}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-gold hover:underline focus-visible:outline-gold">
                 <span aria-hidden="true">✦</span>
                 کشف فیلم‌های مرتبط
                 <span aria-hidden="true">↓</span>
@@ -56,18 +60,20 @@ export default function HomeDiscovery() {
 
 async function TonightRecommendations() {
   const themes = [
-    { label: "وقت کم دارم", reason: "فیلمی برای وقتی که کمتر از ۹۰ دقیقه وقت داری.", filters: { runtime_under: 90 } },
-    { label: "فیلم خانوادگی", reason: "انتخابی از ژانر خانوادگی برای تماشای جمعی.", filters: { genre: "family" } },
-    { label: "معمای درگیرکننده", reason: "انتخابی از ژانر معمایی برای دنبال‌کردن سرنخ‌ها.", filters: { genre: "mystery" } },
-  ];
-  const groups = await Promise.all(themes.map(async ({ label, reason, filters }) => {
-    const movies = await getRankingsPage("movie", { ...filters, page_size: 9 })
+    { label: "برای تماشای جمعی", reason: "فیلمی از ژانر خانوادگی.", filters: { genre: "family" }, type: "movie", role: "general" },
+    { label: "برای وقت کم", reason: "زمان تماشای این فیلم کمتر از ۹۰ دقیقه است.", filters: { runtime_under: 90 }, type: "movie", role: "short" },
+    { label: "برای کشف یک سریال", reason: "انتخابی از رتبه‌بندی سریال‌ها برای شروع یک داستان تازه.", filters: {}, type: "tv_series", role: "discovery" },
+  ] as const;
+  const groups = await Promise.all(themes.map(async ({ label, reason, filters, type, role }) => {
+    const movies = await getRankingsPage(type, { ...filters, page_size: 24 })
       .then((page) => page.items, () => []);
     return movies.map((movie) => ({
       id: movie.id,
       title: movie.title,
       title_fa: movie.title_fa,
-      href: `/movies/${movie.slug}`,
+      href: `${DETAIL_PATH_BY_TYPE[type]}/${movie.slug}`,
+      type,
+      role,
       poster: movie.poster_path ? `https://image.tmdb.org/t/p/w185${movie.poster_path}` : movie.media?.image_url,
       year: movie.year,
       runtime: movie.runtime,

@@ -6,14 +6,24 @@ import { HomePicksProvider } from "@/components/home/HomePicks";
 import TonightChoices from "@/components/home/TonightChoices";
 import TasteBand from "@/components/home/TasteBand";
 
-const { auth, getPicks, favorites } = vi.hoisted(() => ({
+const { auth, getPicks, favorites, getRankings, getRelated, getWatched, saveWatched } = vi.hoisted(() => ({
   auth: vi.fn(),
   getPicks: vi.fn(),
   favorites: vi.fn(),
+  getRankings: vi.fn(),
+  getRelated: vi.fn(),
+  getWatched: vi.fn(),
+  saveWatched: vi.fn(),
 }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: auth }));
-vi.mock("@/lib/api", () => ({ getMyPredictedPicks: getPicks }));
+vi.mock("@/lib/api", () => ({
+  getMyPredictedPicks: getPicks, getRankingsPage: getRankings, getRelatedEntities: getRelated,
+  getWatchedEntityIds: getWatched, toggleWatched: saveWatched,
+}));
 vi.mock("@/contexts/FavoritesContext", () => ({ useFavorites: favorites }));
+vi.mock("@/contexts/WatchLaterContext", () => ({
+  useWatchLater: () => ({ isWatchLater: () => false, toggleWatchLater: vi.fn() }),
+}));
 
 const getToken = () => "viewer-token";
 const visitor = { user: null, loading: false, isAuthenticated: false, getToken };
@@ -25,23 +35,106 @@ const tree = () => (
 
 beforeEach(() => {
   auth.mockReset();
+  auth.mockReturnValue(visitor);
   getPicks.mockReset();
+  getRankings.mockReset();
+  getRelated.mockReset();
+  getWatched.mockReset().mockResolvedValue([]);
+  saveWatched.mockReset().mockResolvedValue({ watched: true });
+  localStorage.clear();
   favorites.mockReturnValue({ screenFavoritesRevision: 0 });
 });
 
+it("shows only screen titles from related results and remembers watched picks for guests", async () => {
+  getRelated.mockResolvedValue([
+    { id: "person", entity_type: "person", slug: "actor", title: "Actor" },
+    { id: "related", entity_type: "movie", slug: "related", title: "Related Film", reason: "David Attenborough در هر دو بازی کرده • ژانر مشترک: Documentary, Family" },
+  ]);
+  const { unmount } = render(<TonightChoices fallback={fallback} />);
+  fireEvent.click(screen.getByRole("button", { name: "شبیه این" }));
+  expect(await screen.findByRole("link", { name: "Related Film" })).toHaveAttribute("href", "/movies/related");
+  expect(screen.getByText("مستند · ژانر مشترک · بازیگر مشترک")).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "نوع اثر" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Actor" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "بازگشت به پیشنهادها" }));
+  expect(screen.getByRole("group", { name: "نوع اثر" })).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("گزینه‌های بیشتر"));
+  fireEvent.click(screen.getByRole("button", { name: "دیده ام" }));
+  expect(screen.queryByRole("link", { name: "Popular Film" })).not.toBeInTheDocument();
+  unmount();
+  render(<TonightChoices fallback={fallback} />);
+  expect(screen.queryByRole("link", { name: "Popular Film" })).not.toBeInTheDocument();
+});
+
+it("records an account's watched mark and hides the title", async () => {
+  auth.mockReturnValue({ ...viewer, token: "viewer-token" });
+  render(<TonightChoices fallback={fallback} />);
+  fireEvent.click(screen.getByLabelText("گزینه‌های بیشتر"));
+  fireEvent.click(screen.getByRole("button", { name: "دیده ام" }));
+  expect(await screen.findByText(/در سابقهٔ تماشا ثبت شد/)).toBeInTheDocument();
+  expect(saveWatched).toHaveBeenCalledWith("viewer-token", "popular");
+  expect(screen.queryByRole("link", { name: "Popular Film" })).not.toBeInTheDocument();
+});
+
+it("replaces only the dismissed daily card and allows undoing a watched mark", () => {
+  const choice = (id: string) => ({ id, title: id, href: `/movies/${id}` });
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-29T12:00:00+03:30"));
+  try {
+    render(<TonightChoices fallback={[]} groups={[
+      ["A", "A2"].map(choice), ["B", "B2"].map(choice), ["C", "C2"].map(choice),
+    ]} />);
+    const firstCard = screen.getByRole("link", { name: "A" }).closest("li")!;
+    fireEvent.click(within(firstCard).getByLabelText("گزینه‌های بیشتر"));
+    fireEvent.click(within(firstCard).getByRole("button", { name: "امشب نه" }));
+    expect(screen.queryByRole("link", { name: "A" })).not.toBeInTheDocument();
+    const replacement = screen.getByRole("link", { name: "A2" }).closest("li")!;
+    expect(screen.getByRole("link", { name: "B" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "C" })).toBeInTheDocument();
+    fireEvent.click(within(replacement).getByLabelText("گزینه‌های بیشتر"));
+    fireEvent.click(within(replacement).getByRole("button", { name: "دیده ام" }));
+    expect(screen.queryByRole("link", { name: "A2" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "بازگردانی" }));
+    expect(screen.getByRole("link", { name: "A2" })).toBeInTheDocument();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("combines the TV and mystery filters and advances through the catalog without repeats", async () => {
+  getRankings.mockImplementation((type: string, { page, genre }: { page: number; genre?: string }) => {
+    if (type !== "tv_series" || genre !== "mystery") return Promise.resolve({ items: [], total: 0 });
+    const first = (page - 1) * 12 + 1;
+    const items = Array.from({ length: page === 1 ? 12 : 1 }, (_, index) => {
+      const id = String(first + index);
+      return { id, slug: id, title: `Mystery ${id}` };
+    });
+    return Promise.resolve({ items, total: 13 });
+  });
+  render(<TonightChoices fallback={fallback} />);
+  fireEvent.click(screen.getByRole("button", { name: "سریال" }));
+  fireEvent.click(screen.getByRole("button", { name: "معمایی" }));
+  expect(await screen.findByRole("link", { name: "Mystery 1" })).toHaveAttribute("href", "/tv-series/1");
+  for (let index = 0; index < 4; index++) {
+    fireEvent.click(screen.getByRole("button", { name: "سه پیشنهاد دیگر" }));
+  }
+  expect(await screen.findByRole("link", { name: "Mystery 13" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Mystery 1" })).not.toBeInTheDocument();
+  expect(getRankings).toHaveBeenLastCalledWith("tv_series", { page: 2, page_size: 12, genre: "mystery" }, { fresh: true });
+});
+
 it.each([
-  { random: 0, initial: ["A", "B", "C"], next: ["D", "E", "F"] },
-  { random: 0.75, initial: ["D", "E", "F"], next: ["A", "B", "C"] },
-])("starts from a varied round and rotates three distinct picks ($random)", ({ random, initial, next }) => {
+  { day: "2026-11-28", initial: ["D", "E", "F"], next: ["A", "B", "C"] },
+  { day: "2026-11-29", initial: ["A", "B", "C"], next: ["D", "E", "F"] },
+])("starts from the Tehran day's round and rotates three distinct picks ($day)", ({ day, initial, next }) => {
   auth.mockReturnValue(visitor);
   const choice = (id: string) => ({ id, title: id, href: `/movies/${id}` });
-  const randomSpy = vi.spyOn(Math, "random").mockReturnValue(random);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(`${day}T00:00:00+03:30`));
   try {
     render(<HomePicksProvider><TonightChoices fallback={[]} groups={[
       ["A", "D"].map(choice), ["A", "B", "E"].map(choice), ["C", "F"].map(choice),
     ]} /></HomePicksProvider>);
   } finally {
-    randomSpy.mockRestore();
+    clock.mockRestore();
   }
 
   for (const title of initial) expect(screen.getByRole("link", { name: title })).toBeInTheDocument();
@@ -71,6 +164,25 @@ it("replaces the popular picks with the signed-in viewer's film and TV recommend
   expect(screen.getByRole("link", { name: "Popular Film" })).toBeInTheDocument();
 });
 
+it("updates an open page at Tehran midnight and includes a series in each round", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-28T23:59:59+03:30"));
+  try {
+    const groups = [
+      [{ id: "a", title: "Film A", href: "/movies/a" }, { id: "b", title: "Film B", href: "/movies/b" }],
+      [{ id: "c", title: "Film C", href: "/movies/c" }, { id: "d", title: "Film D", href: "/movies/d" }],
+      [{ id: "e", title: "Series E", href: "/tv-series/e" }, { id: "f", title: "Series F", href: "/tv-series/f" }],
+    ];
+    render(<TonightChoices fallback={[]} groups={groups} />);
+    expect(screen.getByRole("link", { name: "Series F" })).toHaveAttribute("href", "/tv-series/f");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("link", { name: "Series E" })).toHaveAttribute("href", "/tv-series/e");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps popular picks when the viewer has no taste recommendations", async () => {
   auth.mockReturnValue(viewer);
   getPicks.mockResolvedValue([]);
@@ -78,6 +190,25 @@ it("keeps popular picks when the viewer has no taste recommendations", async () 
 
   expect(await screen.findByRole("link", { name: "Popular Film" })).toBeInTheDocument();
   expect(screen.queryByText("بر اساس سلیقهٔ سینمایی تو")).not.toBeInTheDocument();
+});
+
+it("replaces the general daily pick with a taste match while retaining the short film and series", async () => {
+  auth.mockReturnValue(viewer);
+  getPicks.mockResolvedValue([
+    { entity: { id: "short", entity_type: "movie", slug: "short", title: "Short Film" } },
+    { entity: { id: "taste", entity_type: "movie", slug: "taste", title: "Taste Match" }, reason_genres: ["mystery"] },
+  ]);
+  render(<HomePicksProvider><TonightChoices fallback={[]} groups={[
+    [{ id: "general", title: "Family Film", href: "/movies/family", role: "general" }],
+    [{ id: "short", title: "Short Film", href: "/movies/short", role: "short" }],
+    [{ id: "series", title: "Discover Series", href: "/tv-series/discover", role: "discovery" }],
+  ]} /></HomePicksProvider>);
+
+  const match = await screen.findByRole("link", { name: "Taste Match" });
+  expect(within(match).getByText(/معمایی/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Short Film" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Discover Series" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Family Film" })).not.toBeInTheDocument();
 });
 
 it("refreshes tonight's picks after a confirmed favorite change", async () => {

@@ -8,13 +8,15 @@ import { useWatchLater } from "@/contexts/WatchLaterContext";
 export default function WatchLaterButton({
   entityId,
   variant = "ribbon",
+  inactiveLabel = "میخواهم تماشا کنم",
 }: {
   entityId: string;
-  variant?: "ribbon" | "pill";
+  variant?: "ribbon" | "pill" | "icon";
+  inactiveLabel?: string;
 }) {
   const { isWatchLater, toggleWatchLater } = useWatchLater();
   const active = isWatchLater(entityId);
-  const label = active ? "از فهرست «میخواهم تماشا کنم» حذف کن" : "میخواهم تماشا کنم";
+  const label = active ? "از فهرست «میخواهم تماشا کنم» حذف کن" : inactiveLabel;
 
   if (variant === "ribbon") {
     return (
@@ -54,8 +56,10 @@ export default function WatchLaterButton({
     <button
       type="button"
       aria-pressed={active}
+      aria-label={variant === "icon" ? label : undefined}
+      title={variant === "icon" ? label : undefined}
       onClick={() => toggleWatchLater(entityId)}
-      className={`flex h-11 items-center gap-1.5 rounded-xl border px-4 text-sm font-bold transition ${
+      className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-bold transition focus-visible:outline-gold ${variant === "icon" ? "w-11" : "px-4"} ${
         active
           ? "border-teal/60 bg-teal/15 text-teal"
           : "border-border bg-surface text-ink hover:border-teal/50 hover:bg-surface-2"
@@ -64,7 +68,7 @@ export default function WatchLaterButton({
       <svg width="16" height="16" viewBox="0 0 24 24" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
       </svg>
-      {active ? "در فهرست تماشا" : "میخواهم تماشا کنم"}
+      {variant !== "icon" && (active ? "در فهرست تماشا" : inactiveLabel)}
     </button>
   );
 }
