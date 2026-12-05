@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { NavTransitionBody, NavTransitionProvider, TransitionLink } from "@/components/NavTransition";
 import RankingsPager from "@/components/RankingsPager";
-import PosterCard from "@/components/entities/poster-card";
+import PosterCard, { type PosterCardEntity } from "@/components/entities/poster-card";
 import RankingFilters from "@/components/RankingFilters";
-import { getRankingsPage, RankingsPage } from "@/lib/api";
+import SimilarRankingFilter from "@/components/SimilarRankingFilter";
+import { getRankingsPage, getRelatedEntities } from "@/lib/api";
+import { similarRankingsHref } from "@/lib/similar-rankings";
 import { genreLabel } from "@/lib/genre-labels";
 import { toFaDigits } from "@/lib/format-number";
 import { SITE_LOCALE, SITE_NAME } from "@/lib/site";
@@ -41,7 +43,7 @@ function buildHref(type: RankingType, page: number, f: Filters = {}): string {
   return s ? `/rankings?${s}` : "/rankings";
 }
 
-type RankingsSearchParams = { type?: string; page?: string; genre?: string; sort?: string; decade?: string; origin?: string; runtime_under?: string };
+type RankingsSearchParams = { type?: string; page?: string; genre?: string; sort?: string; decade?: string; origin?: string; runtime_under?: string; similar_to?: string; similar_title?: string };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<RankingsSearchParams> }): Promise<Metadata> {
   const params = await searchParams;
@@ -52,7 +54,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const plural = type === "tv_series" ? "سریال‌ها" : "فیلم‌ها";
   // Genre/decade pages are real landing pages ("بهترین فیلم‌های ترسناک دهه ۹۰").
   // Re-sorted or origin-filtered views duplicate them, so they stay out of the index.
-  const duplicate = (params.sort !== undefined && params.sort !== "score") || (params.origin ?? "all") !== "all" || (type === "movie" && params.runtime_under === "90");
+  const duplicate = Boolean(params.similar_to) || (params.sort !== undefined && params.sort !== "score") || (params.origin ?? "all") !== "all" || (type === "movie" && params.runtime_under === "90");
   const canonical = buildHref(type, page, { genre, decade });
 
   const parts = [`بهترین ${plural}`];
@@ -85,17 +87,29 @@ export default async function RankingsPageRoute({
   const origin = parseOrigin(params.origin);
   const runtimeUnder = type === "movie" && params.runtime_under === "90" ? 90 : undefined;
   const filters: Filters = { genre, sort, decade, origin, runtimeUnder };
+  const similar = typeof params.similar_to === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(params.similar_to)
+    ? { id: params.similar_to, title: typeof params.similar_title === "string" ? params.similar_title : "" }
+    : undefined;
 
-  let result: RankingsPage = { items: [], total: null };
+  let result: { items: PosterCardEntity[]; total: number | null } = { items: [], total: null };
   let loadError: string | null = null;
   try {
-    result = await getRankingsPage(type, { page, page_size: PAGE_SIZE, genre,
-      sort,
-      origin,
-      runtime_under: runtimeUnder,
-      year_from: decade,
-      year_to: decade ? decade + 9 : undefined,
-    });
+    if (similar) {
+      const related = await getRelatedEntities(similar.id, PAGE_SIZE);
+      const items = related.filter((item) => item.id !== similar.id && (item.entity_type === "movie" || item.entity_type === "tv_series"));
+      result = { items, total: items.length };
+    } else {
+      result = await getRankingsPage(type, {
+        page,
+        page_size: PAGE_SIZE,
+        genre,
+        sort,
+        origin,
+        runtime_under: runtimeUnder,
+        year_from: decade,
+        year_to: decade ? decade + 9 : undefined,
+      });
+    }
   } catch (err) {
     loadError = err instanceof Error ? err.message : "خطا در دریافت اطلاعات";
   }
@@ -107,15 +121,17 @@ export default async function RankingsPageRoute({
     <main className="mx-auto max-w-7xl px-6 py-14">
       <NavTransitionProvider>
       <p className="kicker text-teal/80">The universe, ranked</p>
-      <h1 className="font-display mt-3 text-3xl text-ink sm:text-4xl">{runtimeUnder ? "فیلم‌های زیر ۹۰ دقیقه" : "رتبه‌بندی کامل"}</h1>
-      {runtimeUnder && (
+      <h1 className="font-display mt-3 text-3xl text-ink sm:text-4xl">{similar ? "آثار مشابه" : runtimeUnder ? "فیلم‌های زیر ۹۰ دقیقه" : "رتبه‌بندی کامل"}</h1>
+      {!similar && runtimeUnder && (
         <TransitionLink href={buildHref(type, 1, { ...filters, runtimeUnder: undefined })} className="mt-2 inline-flex min-h-11 items-center text-sm text-gold">
           برداشتن فیلتر مدت
         </TransitionLink>
       )}
-      <p className="mt-2 text-sm text-muted">بر اساس امتیاز ترکیبی CinemaGozin — رأی کاربران به‌همراه داده‌های بیرونی.</p>
+      {!similar && <p className="mt-2 text-sm text-muted">بر اساس امتیاز ترکیبی CinemaGozin — رأی کاربران به‌همراه داده‌های بیرونی.</p>}
 
-      <div className="mt-8 flex flex-wrap items-center gap-3">
+      <SimilarRankingFilter source={similar} clearHref={buildHref(type, 1, filters)} />
+
+      {!similar && <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-full border border-border bg-surface/60 p-1" role="tablist" aria-label="نوع رتبه‌بندی">
           {(
             [
@@ -178,10 +194,10 @@ export default async function RankingsPageRoute({
             <span className="num">{toFaDigits(result.total)}</span> عنوان
           </span>
         )}
-      </div>
+      </div>}
 
       <div className="mt-8">
-        <NavTransitionBody contentKey={buildHref(type, page, filters)}>
+        <NavTransitionBody contentKey={similar ? similarRankingsHref(similar) : buildHref(type, page, filters)}>
         {loadError ? (
           <div className="rounded-xl border border-gold/30 bg-gold/5 px-6 py-8 text-center text-muted">
             اتصال به CinemaGozin Core Engine برقرار نشد.
@@ -189,7 +205,7 @@ export default async function RankingsPageRoute({
           </div>
         ) : result.items.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface/60 px-6 py-10 text-center text-muted">
-            عنوانی با این فیلترها پیدا نشد.
+            {similar ? "اثر مشابهی پیدا نشد." : "عنوانی با این فیلترها پیدا نشد."}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-6">
@@ -201,7 +217,7 @@ export default async function RankingsPageRoute({
         </NavTransitionBody>
       </div>
 
-      {!loadError && <RankingsPager page={page} totalPages={totalPages} hasNext={hasNext} hrefFor={(p) => buildHref(type, p, filters)} />}
+      {!similar && !loadError && <RankingsPager page={page} totalPages={totalPages} hasNext={hasNext} hrefFor={(p) => buildHref(type, p, filters)} />}
       </NavTransitionProvider>
     </main>
   );

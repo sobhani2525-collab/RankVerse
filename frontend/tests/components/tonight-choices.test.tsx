@@ -53,6 +53,7 @@ it("shows only screen titles from related results and remembers watched picks fo
   const { unmount } = render(<TonightChoices fallback={fallback} />);
   fireEvent.click(screen.getByRole("button", { name: "شبیه این" }));
   expect(await screen.findByRole("link", { name: "Related Film" })).toHaveAttribute("href", "/movies/related");
+  expect(screen.getByRole("link", { name: "موارد بیشتر" })).toHaveAttribute("href", "/rankings?similar_to=popular&similar_title=Popular+Film");
   expect(screen.getByText("مستند · ژانر مشترک · بازیگر مشترک")).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "نوع اثر" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Actor" })).not.toBeInTheDocument();

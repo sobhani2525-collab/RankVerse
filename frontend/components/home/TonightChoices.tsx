@@ -11,6 +11,7 @@ import { detailPathFor } from "@/lib/entity-routes";
 import { trackDiscovery } from "@/lib/discovery-analytics";
 import { toFaDigits } from "@/lib/format-number";
 import { genreLabel } from "@/lib/genre-labels";
+import { similarRankingsHref } from "@/lib/similar-rankings";
 import { displayTitle } from "@/lib/title";
 import { useHomePicks } from "./HomePicks";
 
@@ -245,6 +246,11 @@ function SimilarChoices({ source, onBack }: { source: Choice; onBack: () => void
       }}>تلاش دوباره</button></p>}
       {Array.isArray(result) && !choices.length && <p className="text-sm text-muted">اثر مشابهی برای پیشنهاد پیدا نشد.</p>}
       <ChoiceList choices={choices.slice(0, BATCH_SIZE)} compactReason />
+      {Array.isArray(result) && (
+        <Link href={similarRankingsHref({ id: source.id, title: displayTitle(source) })} className={`inline-flex items-center ${actionClass}`}>
+          موارد بیشتر
+        </Link>
+      )}
     </section>
   );
 }
