@@ -4,6 +4,19 @@ import { getAdminMe } from "@/lib/admin-api";
 import { ADMIN_SESSION_COOKIE } from "@/lib/admin-session";
 import { AdminSidebar } from "./_components/AdminSidebar";
 
+function getContentStudioUrl() {
+  const value = process.env.ADMIN_CONTENT_STUDIO_URL?.trim();
+  if (!value) return undefined;
+
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 export default async function AdminProtectedLayout({
   children,
 }: {
@@ -27,7 +40,7 @@ export default async function AdminProtectedLayout({
 
   return (
     <div className="flex min-h-screen bg-bg" dir="rtl">
-      <AdminSidebar adminEmail={adminEmail} />
+      <AdminSidebar adminEmail={adminEmail} contentStudioUrl={getContentStudioUrl()} />
       <main className="flex-1 overflow-y-auto px-8 py-8">{children}</main>
     </div>
   );

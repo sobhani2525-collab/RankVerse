@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 interface NavItem {
   label: string;
   href: string;
+  external?: boolean;
   secondary?: { label: string; href: string };
 }
 
@@ -59,7 +60,20 @@ function useBadgeCount(url: string, changedEvent: string) {
   return count;
 }
 
-export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
+export function AdminSidebar({
+  adminEmail,
+  contentStudioUrl,
+}: {
+  adminEmail: string;
+  contentStudioUrl?: string;
+}) {
+  const navItems: NavItem[] = contentStudioUrl
+    ? [
+        NAV_ITEMS[0],
+        { label: "استودیو محتوای سینماگُزین", href: contentStudioUrl, external: true },
+        ...NAV_ITEMS.slice(1),
+      ]
+    : NAV_ITEMS;
   const pathname = usePathname();
   const router = useRouter();
   const badges: Record<string, number> = {
@@ -82,7 +96,21 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
 
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
+            if (item.external) {
+              return (
+                <li key={item.href}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-lg px-3 py-2 text-sm text-ink transition hover:bg-surface2"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            }
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <li key={item.href}>
