@@ -55,10 +55,11 @@ export default function Header() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-2 gap-y-3 sm:gap-x-4 md:flex-nowrap">
         <Link href="/" aria-label="سینماگزین" className="shrink-0">
           <Image
-            src="/brand-logo.png"
+            src="/header-logo.png"
             alt="سینماگزین"
-            width={462}
-            height={160}
+            width={2172}
+            height={724}
+            sizes="(min-width: 768px) 144px, 132px"
             priority
             className="h-11 w-auto md:h-12"
           />
