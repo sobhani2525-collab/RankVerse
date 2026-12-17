@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { EgoGraph, EgoNode, getEgoGraph, getHeroGraphs } from "@/lib/api";
 import EgoSky, { nameOf, SkyLegend } from "@/components/graph/EgoSky";
@@ -10,7 +10,8 @@ import { scrollToGraph } from "@/lib/graph-focus";
 import HeroShell, { CenterCard } from "@/components/home/HeroShell";
 
 const MAX_CACHED_GRAPHS = 24;
-const EXAMPLE_PATH = ["prisoners-2013", "jake-gyllenhaal-131", "nightcrawler-2014"];
+const EXAMPLE_ROUTE = "se7en-fincher-zodiac";
+const EXAMPLE_PATH = ["se7en-1995", "david-fincher-7467", "zodiac-2007"];
 
 type ExplorerProps =
   | { graphs: EgoGraph[]; text: ReactNode; initialGraph?: never }
@@ -26,7 +27,7 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
   const graphRequests = useRef(new Map<string, Promise<EgoGraph>>());
   const prefetching = useRef(false);
 
-  function loadGraph(slug: string) {
+  const loadGraph = useCallback((slug: string) => {
     const cached = graphRequests.current;
     const pending = cached.get(slug);
     if (pending) return pending;
@@ -46,12 +47,35 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
     }
     cached.set(slug, request);
     return request;
-  }
+  }, []);
+
+  const showExamplePath = useCallback(async () => {
+    const request = ++latestRequest.current;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const examplePath = await Promise.all(EXAMPLE_PATH.map(loadGraph));
+      if (request !== latestRequest.current) return;
+      setPath(examplePath);
+      scrollToGraph({ onlyIfHidden: true });
+    } catch {
+      if (request === latestRequest.current) setFailed(true);
+    } finally {
+      if (request === latestRequest.current) setBusy(false);
+    }
+  }, [loadGraph]);
 
   // The pool is indexed once on the server; each visit draws one graph at
   // random after mount so the cached server HTML never disagrees with the client.
   useEffect(() => {
     if (!graphs) return;
+    if (new URLSearchParams(window.location.search).get("graph") === EXAMPLE_ROUTE) {
+      void showExamplePath();
+      const request = latestRequest.current;
+      return () => {
+        if (latestRequest.current === request) latestRequest.current++;
+      };
+    }
     let cancelled = false;
     const request = latestRequest.current;
     const pick = (pool: EgoGraph[]) => pool[Math.floor(Math.random() * pool.length)];
@@ -70,7 +94,7 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
     return () => {
       cancelled = true;
     };
-  }, [graphs]);
+  }, [graphs, showExamplePath]);
 
   function returnTo(index: number) {
     latestRequest.current++;
@@ -98,22 +122,6 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
       const nextGraph = await loadGraph(slug);
       if (request !== latestRequest.current) return;
       setPath((current) => [...current, clicked ? keepCredits(nextGraph, clicked) : nextGraph]);
-    } catch {
-      if (request === latestRequest.current) setFailed(true);
-    } finally {
-      if (request === latestRequest.current) setBusy(false);
-    }
-  }
-
-  async function showExamplePath() {
-    const request = ++latestRequest.current;
-    setBusy(true);
-    setFailed(false);
-    try {
-      const examplePath = await Promise.all(EXAMPLE_PATH.map(loadGraph));
-      if (request !== latestRequest.current) return;
-      setPath(examplePath);
-      scrollToGraph({ onlyIfHidden: true });
     } catch {
       if (request === latestRequest.current) setFailed(true);
     } finally {
@@ -222,7 +230,7 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
             className="mt-4 flex min-h-11 flex-wrap items-center gap-x-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-start text-sm font-bold text-gold hover:bg-gold/20 focus-visible:outline-gold disabled:opacity-60"
           >
             <span className="font-normal text-ink-dim">مسیر نمونه</span>
-            <span>زندانیان ← جیک جیلنهال ← شبگرد</span>
+            <span>هفت ← دیوید فینچر ← زودیاک</span>
           </button>
           <SearchBox className="z-20 mt-4" scope="galaxy" onSelect={(result) => void recenter(result.slug)} />
         </div>
