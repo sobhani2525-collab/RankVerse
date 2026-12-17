@@ -17,7 +17,7 @@ const NAV_LINKS = [
   { href: "/rankings?type=tv_series", label: "سریال‌ها", match: null },
   { href: "/people", label: "هنرمندان", match: "/people" },
   { href: "/lists", label: "فهرست‌ها", match: "/lists" },
-  { href: "/battles", label: "نبرد بهترین‌ها", match: "/battles", accent: true },
+  { href: "/battles", label: "نبرد فیلم‌ها", match: "/battles", accent: true },
 ];
 
 export default function Header() {
