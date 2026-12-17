@@ -155,8 +155,8 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
   return (
     <>
       <TasteBand />
-      <section className="mx-auto max-w-7xl px-6 py-14" aria-label="نبردها">
-        <h2 className="mb-6 text-2xl font-extrabold text-ink">نبردها</h2>
+      <section className="mx-auto max-w-7xl px-6 py-14" aria-labelledby="home-battles-title">
+        <h2 id="home-battles-title" className="mb-6 text-2xl font-extrabold text-ink">کدوم فیلم بهتره؟</h2>
         <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <DailyBattle embedded />
           <div className="flex h-full flex-col justify-between gap-6">
