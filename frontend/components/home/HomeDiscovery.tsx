@@ -1,9 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import SearchBox from "@/components/SearchBox";
 import { GRAPH_SECTION_ID } from "@/lib/graph-focus";
-import { getRankingsPage } from "@/lib/api";
+import { getMovieBySlug, getRankingsPage } from "@/lib/api";
 import { DETAIL_PATH_BY_TYPE } from "@/lib/entity-routes";
+import { similarRankingsHref } from "@/lib/similar-rankings";
 import TonightChoices from "./TonightChoices";
 
 const shortcuts = [
@@ -35,6 +37,9 @@ export default function HomeDiscovery() {
                 </Link>
               ))}
             </nav>
+            <Suspense fallback={null}>
+              <PrisonersSimilarCard />
+            </Suspense>
           </div>
           <div id="tonight" className="min-w-0 scroll-mt-24 border-t border-violet-light/25 pt-3 sm:rounded-2xl sm:border sm:bg-[#0c1022]/50 sm:p-5 sm:backdrop-blur-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -55,6 +60,33 @@ export default function HomeDiscovery() {
         </section>
       </div>
     </div>
+  );
+}
+
+async function PrisonersSimilarCard() {
+  const film = await getMovieBySlug("prisoners-2013").catch(() => null);
+  if (!film) return null;
+
+  const href = similarRankingsHref({ id: film.id, title: "زندانیان" });
+  const poster = film.poster_path ? `https://image.tmdb.org/t/p/w185${film.poster_path}` : film.media?.image_url;
+
+  return (
+    <section aria-labelledby="home-similar-title" className="mt-4 flex max-w-lg items-start gap-3 rounded-2xl border border-violet-light/30 bg-[#0c1022]/85 p-3 sm:gap-4 sm:p-4">
+      {poster && (
+        <div className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg bg-surface2 sm:w-16">
+          <Image src={poster} alt="" fill sizes="(min-width: 640px) 64px, 56px" className="object-cover" />
+        </div>
+      )}
+      <div className="min-w-0">
+        <p className="text-xs font-bold text-violet-light">شبیه این</p>
+        <h2 id="home-similar-title" className="mt-1 text-base font-extrabold text-ink">از «زندانیان» خوشت اومد؟</h2>
+        <p className="mt-1 text-sm leading-6 text-ink-dim">فیلم‌هایی با معمای جنایی و فضای پرتنش پیدا کن.</p>
+        <Link href={href} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1 text-sm font-bold text-gold hover:bg-gold/20 focus-visible:outline-gold">
+          دیدن فیلم‌های شبیه زندانیان
+          <span aria-hidden="true">←</span>
+        </Link>
+      </div>
+    </section>
   );
 }
 
