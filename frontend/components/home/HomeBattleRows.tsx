@@ -13,12 +13,15 @@ const KIND_STYLE: Record<Kind, string> = {
   suggested: "bg-[#a99bff] text-[#0b0d1c]",
 };
 
+const isPlayablePool = (battle: TournamentSummary) => battle.mode === "pool" && battle.status === "active";
+
 const pickRandom = <T,>(items: T[]): T | undefined => items[Math.floor(Math.random() * items.length)];
 
 /** «برگزیده» and «تازه» battles, as the same battle cards the profile page shows. */
 export default function HomeBattleRows({ children }: { children?: React.ReactNode }) {
   const { getToken, loading: authLoading } = useAuth();
   const [rows, setRows] = useState<{ kind: Kind; battle: TournamentSummary }[] | null>(null);
+  const [mobileFallback, setMobileFallback] = useState<TournamentSummary>();
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -34,6 +37,9 @@ export default function HomeBattleRows({ children }: { children?: React.ReactNod
         const n = pickRandom(fresh.filter((b) => usable(b) && b.slug !== f?.slug).slice(0, 8));
         // «پیشنهادی»: a random battle from the most-played ones, not already shown above
         const g = pickRandom(popular.filter((b) => usable(b) && b.slug !== f?.slug && b.slug !== n?.slug));
+        setMobileFallback([f, n, g].some((battle) => battle && isPlayablePool(battle))
+          ? undefined
+          : [featured, fresh, popular].flat().find((battle) => usable(battle) && isPlayablePool(battle)));
         setRows([
           ...(f ? [{ kind: "featured" as Kind, battle: f }] : []),
           ...(n ? [{ kind: "fresh" as Kind, battle: n }] : []),
@@ -48,15 +54,17 @@ export default function HomeBattleRows({ children }: { children?: React.ReactNod
 
   if (error) return <p role="alert" className="text-sm text-muted">دریافت نبردها ممکن نشد.</p>;
   if (!rows) return <div className="h-56 animate-pulse rounded-3xl bg-surface2/50" aria-busy="true" />;
-  if (rows.length === 0) return <>{children}</>;
+  if (rows.length === 0 && !mobileFallback) return <>{children}</>;
+  const mobileIndex = rows.findIndex(({ battle }) => isPlayablePool(battle));
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {rows.map(({ kind, battle }) => (
-        <div key={battle.slug} className="relative flex [&>a]:h-full [&>a]:w-full">
+    <div className="grid gap-4 lg:grid-cols-2">
+      {rows.map(({ kind, battle }, index) => (
+        <div key={battle.slug} className={`relative [&>a]:h-full [&>a]:w-full ${index === mobileIndex ? "flex" : "hidden lg:flex"}`}>
           <span className={`absolute left-3 top-3 z-20 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${KIND_STYLE[kind]}`}>{KIND_LABEL[kind]}</span>
           <TournamentCard battle={battle} showRoundInstructions />
         </div>
       ))}
+      {mobileFallback && <div className="lg:hidden"><TournamentCard battle={mobileFallback} showRoundInstructions /></div>}
       {children}
     </div>
   );
