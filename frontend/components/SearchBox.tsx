@@ -3,10 +3,12 @@
 import { useState, useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { searchEntities, SearchResult } from "@/lib/api";
 import { trackAnalytics } from "@/lib/ga4";
 import { entityTypeLabel } from "@/lib/constants";
 import { splitTitle } from "@/lib/title";
+import { similarRankingsHref } from "@/lib/similar-rankings";
 import { toFaDigits } from "@/lib/format-number";
 
 // entity_type -> route, for every type this app can actually navigate to
@@ -141,32 +143,49 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
           ) : results.length > 0 ? (
             results.map((r) => {
               const { primary, secondary } = splitTitle(r);
+              const showSimilar = scope === "screen" && !onSelect && r.type === "movie";
+              const metadata = (
+                <span className="num shrink-0 rounded-full border border-border bg-surface2 px-1.5 py-0.5 text-xs text-muted">
+                  {entityTypeLabel(r.type)}{r.year ? ` · ${toFaDigits(r.year)}` : ""}
+                </span>
+              );
               return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => handleSelect(r)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-right text-sm text-ink transition hover:bg-surface2"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="relative h-12 w-8 shrink-0 overflow-hidden rounded bg-surface2">
-                      {r.image_url ? (
-                        <Image src={r.image_url} alt="" fill sizes="32px" className="object-cover" />
-                      ) : (
-                        <span className="absolute inset-0 bg-gradient-brand" />
-                      )}
+                <div key={r.id} className="flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(r)}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-right text-sm text-ink transition hover:bg-surface2 focus-visible:outline-gold"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="relative h-12 w-8 shrink-0 overflow-hidden rounded bg-surface2">
+                        {r.image_url ? (
+                          <Image src={r.image_url} alt="" fill sizes="32px" className="object-cover" />
+                        ) : (
+                          <span className="absolute inset-0 bg-gradient-brand" />
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="line-clamp-2" dir="auto">{primary}</span>
+                        {secondary && (
+                          <span className="block truncate text-xs text-muted" dir="auto">{secondary}</span>
+                        )}
+                        {showSimilar && metadata}
+                      </span>
                     </span>
-                    <span className="min-w-0">
-                      <span className="line-clamp-2" dir="auto">{primary}</span>
-                      {secondary && (
-                        <span className="block truncate text-xs text-muted" dir="auto">{secondary}</span>
-                      )}
-                    </span>
-                  </span>
-                  <span className="num shrink-0 rounded-full border border-border bg-surface2 px-1.5 py-0.5 text-xs text-muted">
-                    {entityTypeLabel(r.type)}{r.year ? ` · ${toFaDigits(r.year)}` : ""}
-                  </span>
-                </button>
+                    {!showSimilar && metadata}
+                  </button>
+                  {showSimilar && (
+                    <Link
+                      href={similarRankingsHref({ id: r.id, title: primary })}
+                      prefetch={false}
+                      aria-label={`آثار مشابه ${primary}${r.year ? ` · ${toFaDigits(r.year)}` : ""}`}
+                      onClick={() => { setOpen(false); setQuery(""); }}
+                      className="me-2 inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-gold/40 bg-gold/10 px-2 text-xs font-bold text-gold hover:bg-gold/20 focus-visible:outline-gold"
+                    >
+                      آثار مشابه
+                    </Link>
+                  )}
+                </div>
               );
             })
           ) : (
