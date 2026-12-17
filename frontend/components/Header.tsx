@@ -12,7 +12,7 @@ import NotificationBell from "@/components/NotificationBell";
 import { GRAPH_SECTION_ID, scrollToGraph } from "@/lib/graph-focus";
 
 const NAV_LINKS = [
-  { href: "/#universe", label: "کاوش", match: null },
+  { href: "/#universe", label: "گراف سینما", match: null },
   { href: "/rankings", label: "فیلم‌ها", match: null },
   { href: "/rankings?type=tv_series", label: "سریال‌ها", match: null },
   { href: "/people", label: "هنرمندان", match: "/people" },
@@ -43,7 +43,7 @@ export default function Header() {
   const isActive = (match: string | null) =>
     !!match && !!pathname?.startsWith(match) && (match !== "/battles" || !pathname.startsWith("/battles/daily"));
 
-  // On the home page the "کاوش" link glides to the explorer instead of jumping.
+  // On the home page the "گراف سینما" link glides to the explorer instead of jumping.
   function onNavClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
     if (href !== `/#${GRAPH_SECTION_ID}` || pathname !== "/" || !document.getElementById(GRAPH_SECTION_ID)) return;
     e.preventDefault();
