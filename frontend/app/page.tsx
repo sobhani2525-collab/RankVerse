@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Link from "next/link";
+import HomeStats from "@/components/home/HomeStats";
 import HomeHero from "@/components/home/HomeHero";
 import HomeDiscovery from "@/components/home/HomeDiscovery";
 import { HomePicksProvider } from "@/components/home/HomePicks";
@@ -71,28 +73,34 @@ export default function HomePage() {
       <HomePicksProvider>
         <HomeDiscovery />
         <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-8 sm:px-6" role="status">در حال بارگذاری کهکشان…</div>}>
-          <HomeGalaxy moviePage={moviePage} />
+          <HomeGalaxy />
         </Suspense>
         <Suspense fallback={<p className="mx-auto max-w-7xl px-6 py-10 text-muted" role="status">در حال دریافت محتوای سینماگزین…</p>}>
           <HomeSections moviePage={moviePage} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <HomeStatistics moviePage={moviePage} />
         </Suspense>
       </HomePicksProvider>
     </main>
   );
 }
 
-async function HomeGalaxy({ moviePage }: { moviePage: ReturnType<typeof getRankingsPage> }) {
-  const [movies, tv, graphs, lists, people, battles] = await Promise.allSettled([
+async function HomeGalaxy() {
+  const graphs = await getHeroGraphs().catch(() => []);
+  return <HomeHero graphs={graphs} />;
+}
+
+async function HomeStatistics({ moviePage }: { moviePage: ReturnType<typeof getRankingsPage> }) {
+  const [movies, tv, lists, people, battles] = await Promise.allSettled([
     moviePage,
     getRankingsPage("tv_series", { page_size: 10 }),
-    getHeroGraphs(),
     getListsTotal(),
     getPeoplePage({ page_size: 1 }),
     getBattlesTotal(),
   ]);
   return (
-    <HomeHero
-      graphs={graphs.status === "fulfilled" ? graphs.value : []}
+    <HomeStats
       movieTotal={movies.status === "fulfilled" ? movies.value.total : null}
       tvTotal={tv.status === "fulfilled" ? tv.value.total : null}
       listTotal={lists.status === "fulfilled" ? lists.value : null}
@@ -161,8 +169,13 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
           <DailyBattle embedded />
           <div className="flex h-full flex-col justify-between gap-6">
             <HomeBattleRows>
-              <SuggestedPairCard />
+              <div className="hidden lg:contents">
+                <SuggestedPairCard />
+              </div>
             </HomeBattleRows>
+            <Link href="/battles" className="inline-flex min-h-11 items-center justify-center self-start rounded-xl border border-violet-light/40 px-4 text-sm font-bold text-ink hover:border-violet-light focus-visible:outline-gold lg:hidden">
+              همهٔ نبردها
+            </Link>
           </div>
         </div>
       </section>
