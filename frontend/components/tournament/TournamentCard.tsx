@@ -65,7 +65,7 @@ function Half({ entity, side, tone }: { entity?: TournamentSummary["preview"] ex
  * A battle on the hub: two of its entrants squared off on either side of a gold diagonal,
  * the battle's name under them, then who made it and how alive it is (players, followers).
  */
-export default function TournamentCard({ battle }: { battle: TournamentSummary }) {
+export default function TournamentCard({ battle, showRoundInstructions = false }: { battle: TournamentSummary; showRoundInstructions?: boolean }) {
   const [a, b] = battle.preview ?? [];
   const creator = battle.creator;
   const showStatus = battle.mode === "tournament" || (battle.mode === "pool" && battle.status === "archived");
@@ -115,6 +115,12 @@ export default function TournamentCard({ battle }: { battle: TournamentSummary }
         <h3 className="line-clamp-2 text-base font-extrabold leading-7 text-ink transition-colors group-hover:text-gold">
           {toFaDigits(battle.title)}
         </h3>
+
+        {showRoundInstructions && battle.mode === "pool" && battle.status === "active" && (
+          <p className="mt-1 text-sm leading-6 text-ink-dim">
+            هر دور یکی رو انتخاب کن. برنده با {ENTITY_TYPE_LABELS[battle.entity_type]} بعدی روبه‌رو می‌شه.
+          </p>
+        )}
 
         {(winner || showStatus) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
