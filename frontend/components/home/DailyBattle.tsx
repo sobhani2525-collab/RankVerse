@@ -223,6 +223,9 @@ function DailyBody({
 
   return (
     <div className={`mx-auto max-w-xl ${compact ? "lg:max-w-[22rem]" : ""}`}>
+      {compact && !voted && (
+        <p className="mb-3 text-center text-sm text-[#a3a8cc]">روی پوستر فیلم محبوبت بزن تا رأی بدی.</p>
+      )}
       {/* RTL grid: left_item sits on the right, like the battle arena. The VS
           badge sits in the posters-only grid so it centers on the posters,
           not on poster + title. */}
@@ -290,9 +293,9 @@ function DailyBody({
             <span>{toFaDigits(percents(results).right)}٪</span>
           </div>
         </div>
-      ) : (
+      ) : !compact ? (
         <p className="mt-5 text-center text-sm text-[#a3a8cc]">روی پوستر فیلم مورد علاقه‌ات بزن؛ رأی تو روی امتیاز نهایی هر دو فیلم اثر می‌گذارد.</p>
-      )}
+      ) : null}
       <p className="mt-4 flex items-center justify-center gap-2 rounded-full border border-violet-light/30 bg-violet/10 px-4 py-1.5 text-center text-[13px] font-medium text-violet-light">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-light" aria-hidden="true" />
         {pairingOf(data.theme)}
