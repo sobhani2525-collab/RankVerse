@@ -969,6 +969,24 @@ export async function getRelatedEntities(entityId: string, limit: number = 6): P
   return fetchEnvelope<RelatedEntity[]>(`/entities/${entityId}/related?limit=${limit}`, DETAIL_TTL);
 }
 
+export interface SimilarRankingSource {
+  title: string;
+  title_fa?: string | null;
+  year?: number | null;
+  poster_url?: string | null;
+}
+
+export async function getRelatedEntitiesWithSource(
+  entityId: string,
+  limit: number,
+): Promise<{ items: RelatedEntity[]; source?: SimilarRankingSource }> {
+  const data = await fetchEnvelope<RelatedEntity[] | { items: RelatedEntity[]; source: SimilarRankingSource }>(
+    `/entities/${entityId}/related?limit=${limit}&include_source=true`,
+    DETAIL_TTL,
+  );
+  return Array.isArray(data) ? { items: data } : data;
+}
+
 export interface RankingHighlight {
   dimension: string;
   group: { id: string; slug: string; title: string; title_fa?: string | null };

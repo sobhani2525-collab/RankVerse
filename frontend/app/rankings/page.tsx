@@ -5,7 +5,7 @@ import AddToListMenu from "@/components/entities/add-to-list-menu";
 import PosterCard, { type PosterCardEntity } from "@/components/entities/poster-card";
 import RankingFilters from "@/components/RankingFilters";
 import SimilarRankingFilter from "@/components/SimilarRankingFilter";
-import { getRankingsPage, getRelatedEntities } from "@/lib/api";
+import { getRankingsPage, getRelatedEntitiesWithSource, type SimilarRankingSource } from "@/lib/api";
 import { similarRankingsHref } from "@/lib/similar-rankings";
 import { genreLabel } from "@/lib/genre-labels";
 import { toFaDigits } from "@/lib/format-number";
@@ -93,10 +93,12 @@ export default async function RankingsPageRoute({
     : undefined;
 
   let result: { items: PosterCardEntity[]; total: number | null } = { items: [], total: null };
+  let source: SimilarRankingSource | undefined = similar;
   let loadError: string | null = null;
   try {
     if (similar) {
-      const related = await getRelatedEntities(similar.id, PAGE_SIZE);
+      const { items: related, source: metadata } = await getRelatedEntitiesWithSource(similar.id, PAGE_SIZE);
+      source = metadata ?? source;
       const items = related.filter((item) => item.id !== similar.id && (item.entity_type === "movie" || item.entity_type === "tv_series"));
       result = { items, total: items.length };
     } else {
@@ -130,7 +132,7 @@ export default async function RankingsPageRoute({
       )}
       {!similar && <p className="mt-2 text-sm text-muted">بر اساس امتیاز ترکیبی CinemaGozin — رأی کاربران به‌همراه داده‌های بیرونی.</p>}
 
-      <SimilarRankingFilter source={similar} clearHref={buildHref(type, 1, filters)} />
+      <SimilarRankingFilter source={source} clearHref={buildHref(type, 1, filters)} />
 
       {!similar && <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-full border border-border bg-surface/60 p-1" role="tablist" aria-label="نوع رتبه‌بندی">
