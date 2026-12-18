@@ -9,6 +9,7 @@ from app.core.cache import cached
 from app.core import database as _database
 from app.core.database import get_read_db
 from app.modules.entities.repository import EntityRepository
+from app.modules.entities.service import _extract_media
 from app.modules.recommendations.schemas import RelatedEntityOut
 
 router = APIRouter(prefix="/entities", tags=["recommendations"])
@@ -38,12 +39,13 @@ def build_reason(shared: list) -> str:
 async def get_related_entities(
     entity_id: uuid.UUID,
     limit: int = 6,
+    include_source: bool = False,
     db: AsyncSession = Depends(get_read_db),
 ):
     return await cached(
-        ("related", entity_id, limit),
+        ("related-with-source", entity_id, limit) if include_source else ("related", entity_id, limit),
         settings.cache_ttl_lists,
-        lambda: _related_entities(db, entity_id, limit),
+        lambda: _related_entities(db, entity_id, limit, include_source=include_source),
     )
 
 
@@ -107,7 +109,7 @@ def _prefer_same_era(entity, picks: list, entity_of) -> list:
     return kept or picks
 
 
-async def _related_entities(db: AsyncSession, entity_id: uuid.UUID, limit: int):
+async def _related_entities(db: AsyncSession, entity_id: uuid.UUID, limit: int, *, include_source: bool = False):
     repo = EntityRepository(db)
     entity = await repo.get_by_id(entity_id)
     if not entity:
@@ -171,4 +173,16 @@ async def _related_entities(db: AsyncSession, entity_id: uuid.UUID, limit: int):
         for fallback_entity in fallback_entities
     ]
 
-    return {"data": [item.model_dump() for item in items], "meta": None, "error": None}
+    data = [item.model_dump() for item in items]
+    if include_source:
+        attrs = entity.attributes or {}
+        data = {
+            "items": data,
+            "source": {
+                "title": entity.title,
+                "title_fa": attrs.get("title_fa"),
+                "year": attrs.get("year"),
+                "poster_url": _extract_media(attrs).image_url,
+            },
+        }
+    return {"data": data, "meta": None, "error": None}
