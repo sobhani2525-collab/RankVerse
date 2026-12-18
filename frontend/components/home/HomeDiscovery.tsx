@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import SearchBox from "@/components/SearchBox";
-import { GRAPH_SECTION_ID } from "@/lib/graph-focus";
 import { getMovieBySlug, getRankingsPage } from "@/lib/api";
 import { DETAIL_PATH_BY_TYPE } from "@/lib/entity-routes";
 import HomeSimilarCard from "./HomeSimilarCard";
@@ -41,17 +40,10 @@ export default function HomeDiscovery() {
             </Suspense>
           </div>
           <div id="tonight" className="min-w-0 scroll-mt-24 border-t border-violet-light/25 pt-3 sm:rounded-2xl sm:border sm:bg-[#0c1022]/50 sm:p-5 sm:backdrop-blur-sm">
-            <div className="flex flex-wrap items-center justify-between gap-x-4">
-              <h2 className="flex items-center gap-2 font-display text-2xl leading-tight text-ink">
-                <span aria-hidden="true" className="shrink-0 text-xl leading-none">✨</span>
-                پیشنهاد برای امشب
-              </h2>
-              <Link href={`#${GRAPH_SECTION_ID}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-gold hover:underline focus-visible:outline-gold">
-                <span aria-hidden="true">✦</span>
-                کشف فیلم‌های مرتبط
-                <span aria-hidden="true">↓</span>
-              </Link>
-            </div>
+            <h2 className="flex items-center gap-2 font-display text-2xl leading-tight text-ink">
+              <span aria-hidden="true" className="shrink-0 text-xl leading-none">✨</span>
+              پیشنهاد برای امشب
+            </h2>
             <Suspense fallback={<p className="mt-2 text-sm text-muted" role="status">در حال دریافت پیشنهادها…</p>}>
               <TonightRecommendations />
             </Suspense>
