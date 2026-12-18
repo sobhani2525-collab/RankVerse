@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAuthGate } from "@/contexts/AuthGateContext";
 import { createList, addListItem, getMyLists } from "@/lib/api";
-import { MonoLabel } from "@/components/list-detail/ui";
 import { PlusIcon } from "@/components/list-detail/icons";
 
 export interface AddToListEntity {
@@ -64,7 +63,7 @@ function CheckRow({
  * an inline quick-create row last. Mirrors SearchBox's dropdown shell
  * (relative container, absolute panel, click-outside-to-close).
  */
-export default function AddToListMenu({ entity }: { entity: AddToListEntity }) {
+export default function AddToListMenu({ entity, compact = false }: { entity: AddToListEntity; compact?: boolean }) {
   const router = useRouter();
   const { getToken } = useAuth();
   const { requireAuth } = useAuthGate();
@@ -157,14 +156,17 @@ export default function AddToListMenu({ entity }: { entity: AddToListEntity }) {
       <button
         type="button"
         onClick={handleToggleOpen}
-        className="flex h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-extrabold text-bg transition hover:bg-ink/90"
+        aria-expanded={open}
+        className={compact
+          ? "flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-border px-2 py-1 text-xs font-bold text-ink transition hover:border-gold/50 focus-visible:outline-gold"
+          : "flex h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-extrabold text-bg transition hover:bg-ink/90"}
       >
         <PlusIcon size={16} />
-        افزودن به فهرست…
+        <span>افزودن به فهرست{compact ? "" : "…"}</span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1.5 w-72 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
+        <div className={`mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface ${compact ? "" : "absolute right-0 top-full z-20 w-72 shadow-lg"}`}>
           <div className="flex items-center gap-2 border-b border-border-soft px-3.5 py-2.5">
             <span className="text-xs text-muted">فهرست‌های من</span>
           </div>
@@ -190,7 +192,7 @@ export default function AddToListMenu({ entity }: { entity: AddToListEntity }) {
           </div>
 
           <div className="border-t border-border-soft p-2.5">
-            <div className="flex items-center gap-1.5">
+            <div className={`flex gap-1.5 ${compact ? "flex-col" : "items-center"}`}>
               <input
                 type="text"
                 value={newTitle}
