@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NavTransitionBody, NavTransitionProvider, TransitionLink } from "@/components/NavTransition";
 import RankingsPager from "@/components/RankingsPager";
+import AddToListMenu from "@/components/entities/add-to-list-menu";
 import PosterCard, { type PosterCardEntity } from "@/components/entities/poster-card";
 import RankingFilters from "@/components/RankingFilters";
 import SimilarRankingFilter from "@/components/SimilarRankingFilter";
@@ -210,7 +211,14 @@ export default async function RankingsPageRoute({
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-6">
             {result.items.map((item) => (
-              <PosterCard key={item.id} entity={item} fluid />
+              similar ? (
+                <div key={item.id} className="flex min-w-0 flex-col gap-2">
+                  <PosterCard entity={item} fluid />
+                  <AddToListMenu entity={item} compact />
+                </div>
+              ) : (
+                <PosterCard key={item.id} entity={item} fluid />
+              )
             ))}
           </div>
         )}
