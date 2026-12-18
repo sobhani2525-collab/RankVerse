@@ -122,8 +122,9 @@ export default function HomeLists({ featured, initialPicked }: { featured: ListD
             className="flex w-[82%] shrink-0 snap-start min-h-72 md:w-auto flex-col justify-center gap-3 rounded-3xl border border-dashed border-[#a99bff]/50 p-6 hover:bg-[#a99bff]/5"
           >
             <span className="text-xs text-[#a99bff]">فهرست جدید</span>
-            <span className="text-lg font-extrabold leading-8 text-ink">فهرست خودت را بساز؛ کمتر از دو دقیقه</span>
-            <span className="text-sm leading-7 text-[#a3a8cc]">یک عنوان بنویس، فیلم‌ها را اضافه کن؛ گراف فیلم بعدی را پیشنهاد می‌دهد.</span>
+            <span className="text-lg font-extrabold leading-8 text-ink">فهرست خودت را بساز</span>
+            <span className="text-sm leading-7 text-[#a3a8cc]">عنوان فهرستت را بنویس تا فیلم‌ها و سریال‌های مرتبط پیشنهاد شوند.</span>
+            <span className="text-sm leading-6 text-ink">مثلاً «فیلم‌های تیم برتون»</span>
             <span className="mt-2 inline-flex min-h-11 w-fit items-center rounded-xl bg-white px-4 text-sm font-bold text-bg">+ فهرست جدید</span>
           </Link>
         </ScrollRow>
