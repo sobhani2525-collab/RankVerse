@@ -11,7 +11,10 @@ import HeroShell, { CenterCard } from "@/components/home/HeroShell";
 
 const MAX_CACHED_GRAPHS = 24;
 const EXAMPLE_ROUTE = "se7en-fincher-zodiac";
-const EXAMPLE_PATH = ["se7en-1995", "david-fincher-7467", "zodiac-2007"];
+const EXAMPLE_PATHS = new Map<string, readonly string[]>([
+  [EXAMPLE_ROUTE, ["se7en-1995", "david-fincher-7467", "zodiac-2007"]],
+  ["shutter-island-ben-kingsley-stonehearst", ["shutter-island-2010", "ben-kingsley-2282", "stonehearst-asylum-2014"]],
+]);
 
 type ExplorerProps =
   | { graphs: EgoGraph[]; text: ReactNode; initialGraph?: never }
@@ -49,12 +52,14 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
     return request;
   }, []);
 
-  const showExamplePath = useCallback(async () => {
+  const showExamplePath = useCallback(async (route = EXAMPLE_ROUTE) => {
+    const slugs = EXAMPLE_PATHS.get(route);
+    if (!slugs) return;
     const request = ++latestRequest.current;
     setBusy(true);
     setFailed(false);
     try {
-      const examplePath = await Promise.all(EXAMPLE_PATH.map(loadGraph));
+      const examplePath = await Promise.all(slugs.map(loadGraph));
       if (request !== latestRequest.current) return;
       setPath(examplePath);
       scrollToGraph({ onlyIfHidden: true });
@@ -69,8 +74,9 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
   // random after mount so the cached server HTML never disagrees with the client.
   useEffect(() => {
     if (!graphs) return;
-    if (new URLSearchParams(window.location.search).get("graph") === EXAMPLE_ROUTE) {
-      void showExamplePath();
+    const route = new URLSearchParams(window.location.search).get("graph");
+    if (route && EXAMPLE_PATHS.has(route)) {
+      void showExamplePath(route);
       const request = latestRequest.current;
       return () => {
         if (latestRequest.current === request) latestRequest.current++;
