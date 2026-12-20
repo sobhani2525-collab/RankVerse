@@ -1,15 +1,11 @@
 name: Deploy frontend to Liara
 
-# Deploys frontend/ (Dockerfile + liara.json inside it) to the Liara app
-# "cinemagozin-web" whenever frontend code changes on main. Needs the repo
-# secret LIARA_API_TOKEN (Liara panel -> API tokens). Runtime env vars
-# (e.g. ADMIN_JWT_SECRET) live in the Liara app settings, not here.
 on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/deploy-frontend.yml"
       - "frontend/**"
-      # Not part of the image: changing only these must not trigger a deploy.
       - "!frontend/tests/**"
       - "!frontend/vitest.config.ts"
       - "!frontend/e2e/**"
@@ -17,7 +13,6 @@ on:
       - "!frontend/**/*.md"
   workflow_dispatch:
 
-# One deploy at a time; a newer push waits instead of cancelling a build mid-way.
 concurrency:
   group: deploy-frontend
   cancel-in-progress: false
@@ -27,11 +22,33 @@ permissions:
 
 jobs:
   deploy:
-    name: Typecheck and deploy
+    name: Build, deploy and verify frontend
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+
+      - name: Build frontend and package the standalone server
+        env:
+          GA_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-6NWFR3VKQP' }}
+          GA_CONTAINER_ID: ${{ vars.NEXT_PUBLIC_GA_CONTAINER_ID || 'GTM-WWQDDDL8' }}
+        run: |
+          docker build --progress=plain \
+            --build-arg "NEXT_PUBLIC_GA_MEASUREMENT_ID=$GA_MEASUREMENT_ID" \
+            --build-arg "NEXT_PUBLIC_GA_CONTAINER_ID=$GA_CONTAINER_ID" \
+            --tag cinemagozin-frontend:"$GITHUB_SHA" frontend
+
+          package_dir="$RUNNER_TEMP/liara-frontend"
+          runtime_dir="$RUNNER_TEMP/frontend-runtime"
+          mkdir -p "$package_dir" "$runtime_dir"
+          container_id="$(docker create cinemagozin-frontend:"$GITHUB_SHA")"
+          trap 'docker rm "$container_id" >/dev/null' EXIT
+          docker cp "$container_id:/app/." "$runtime_dir/"
+          test -f "$runtime_dir/server.js"
+          test -d "$runtime_dir/.next/static"
+          # Bundle hidden Next.js assets inside the archive to preserve them on upload.
+          tar -C "$runtime_dir" -cf "$package_dir/frontend.tar" .
+          cp frontend/Dockerfile.liara "$package_dir/Dockerfile"
 
       - uses: actions/setup-node@v4
         with:
@@ -39,42 +56,60 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # Don't ship code that doesn't typecheck (the image build itself runs on Liara).
-      - name: Typecheck
-        working-directory: frontend
-        run: |
-          npm ci
-          npx tsc --noEmit -p .
-
       - name: Install Liara CLI
         run: npm i -g @liara/cli@9
 
-      # A normal deploy takes ~5-7 minutes. Liara's builder sometimes stalls for
-      # 20+ minutes and then cancels the build, so each attempt gets 12 minutes
-      # and one retry (2 x 12 fits inside the job's 30-minute limit).
-      - name: Deploy
+      - name: Deploy prepared runtime to Liara
+        timeout-minutes: 20
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
-          GA_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-6NWFR3VKQP' }}
-          GA_CONTAINER_ID: ${{ vars.NEXT_PUBLIC_GA_CONTAINER_ID || 'GTM-WWQDDDL8' }}
         run: |
           if [ -z "$LIARA_TOKEN" ]; then
             echo "::error::Repository secret LIARA_API_TOKEN is not set"
             exit 1
           fi
-          for attempt in 1 2; do
-            if timeout 12m liara deploy \
-              --app="cinemagozin-web" \
-              --platform="docker" \
-              --port=3000 \
-              --path="frontend" \
-              --api-token="$LIARA_TOKEN" \
-              --build-arg="NEXT_PUBLIC_GA_MEASUREMENT_ID=$GA_MEASUREMENT_ID" \
-              --build-arg="NEXT_PUBLIC_GA_CONTAINER_ID=$GA_CONTAINER_ID" \
-              --no-app-logs; then
-              exit 0
-            fi
-            echo "::warning::Liara deploy attempt $attempt failed or timed out"
-          done
-          echo "::error::Liara deploy failed after 2 attempts"
-          exit 1
+          liara deploy \
+            --app="cinemagozin-web" \
+            --platform="docker" \
+            --port=3000 \
+            --path="$RUNNER_TEMP/liara-frontend" \
+            --api-token="$LIARA_TOKEN" \
+            --message="Frontend ${GITHUB_SHA:0:12}" \
+            --no-app-logs
+
+      - name: Verify live galaxy search on mobile
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { chromium, devices } from "@playwright/test";
+
+          const browser = await chromium.launch();
+          try {
+            const page = await browser.newPage({ ...devices["Pixel 7"], locale: "fa-IR" });
+            await page.goto("https://cinemagozin.ir/?graph#universe", { timeout: 60000 });
+            const search = page.getByRole("searchbox", { name: "جست‌وجو در کهکشان سینماگزین" });
+            await search.fill("باشگا");
+            await page.getByRole("button", { name: /Fight Club/ }).waitFor({ timeout: 30000 });
+
+            const layout = await search.evaluate((input) => {
+              const panel = input.nextElementSibling;
+              const graph = input.closest("#universe").lastElementChild;
+              return {
+                viewport: window.innerWidth,
+                results: panel.querySelectorAll("button").length,
+                position: getComputedStyle(panel).position,
+                panelBottom: panel.getBoundingClientRect().bottom,
+                graphTop: graph.getBoundingClientRect().top,
+              };
+            });
+            console.log(JSON.stringify(layout));
+            assert.ok(layout.viewport < 1024, "Expected a mobile viewport");
+            assert.equal(layout.position, "static");
+            assert.ok(layout.panelBottom <= layout.graphTop, "Search results overlap the galaxy graph");
+          } finally {
+            await browser.close();
+          }
+          JS
