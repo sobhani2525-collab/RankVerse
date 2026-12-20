@@ -6,6 +6,7 @@ import { EgoGraph, EgoNode, getEgoGraph, getHeroGraphs } from "@/lib/api";
 import EgoSky, { nameOf, SkyLegend } from "@/components/graph/EgoSky";
 import SearchBox from "@/components/SearchBox";
 import { actionForNode, centerNodeOf, keepCredits } from "@/lib/hero-graph";
+import { parseGraphLink } from "@/lib/graph-link";
 import { scrollToGraph } from "@/lib/graph-focus";
 import HeroShell, { CenterCard } from "@/components/home/HeroShell";
 
@@ -53,8 +54,8 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
     return request;
   }, []);
 
-  const showExamplePath = useCallback(async (route = EXAMPLE_ROUTE) => {
-    const slugs = EXAMPLE_PATHS.get(route);
+  const showExamplePath = useCallback(async (route: string | null = EXAMPLE_ROUTE) => {
+    const slugs = route ? EXAMPLE_PATHS.get(route) ?? parseGraphLink(route) : null;
     if (!slugs) return;
     const request = ++latestRequest.current;
     setBusy(true);
@@ -76,7 +77,7 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
   useEffect(() => {
     if (!graphs) return;
     const route = new URLSearchParams(window.location.search).get("graph");
-    if (route && EXAMPLE_PATHS.has(route)) {
+    if (route && (EXAMPLE_PATHS.has(route) || parseGraphLink(route))) {
       void showExamplePath(route);
       const request = latestRequest.current;
       return () => {
@@ -246,3 +247,4 @@ export default function ConstellationExplorer({ graphs, text, initialGraph }: Ex
     />
   );
 }
+
