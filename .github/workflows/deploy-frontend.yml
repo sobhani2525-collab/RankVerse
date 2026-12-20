@@ -40,10 +40,13 @@ jobs:
 
           package_dir="$RUNNER_TEMP/liara-frontend"
           mkdir -p "$package_dir"
-          container_id="$(docker create cinemagozin-frontend:"$GITHUB_SHA")"
+          container_id="$(docker create cinemagozin-frontend:"$GITHUB_SHA" sh -ec '
+            rm -rf /usr/local/lib/node_modules /opt/yarn-v*
+          ')"
           trap 'docker rm "$container_id" >/dev/null' EXIT
+          docker start --attach "$container_id"
           # Include the base filesystem so Liara never has to pull it.
-          docker export "$container_id" > "$package_dir/rootfs.tar"
+          docker export "$container_id" | xz -T2 -9 > "$package_dir/rootfs.tar.xz"
           cp frontend/Dockerfile.liara "$package_dir/Dockerfile"
           docker build --tag cinemagozin-liara-check "$package_dir"
           docker run --rm cinemagozin-liara-check /usr/local/bin/node --check server.js
