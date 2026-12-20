@@ -1,6 +1,6 @@
 FROM scratch
 # The CI-built image provides Alpine, Node.js, CA certificates and the app.
-ADD rootfs.tar /
+ADD rootfs.tar.xz /
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
