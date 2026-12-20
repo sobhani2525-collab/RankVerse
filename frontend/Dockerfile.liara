@@ -1,7 +1,8 @@
 FROM scratch
-# The CI-built image provides Alpine, Node.js, CA certificates and the app.
-ADD rootfs.tar.xz /
+# Keep the unchanged runtime layer reusable across frontend releases.
+ADD runtime.tar.xz /
 WORKDIR /app
+ADD app.tar.xz ./
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
