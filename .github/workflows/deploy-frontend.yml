@@ -24,7 +24,7 @@ jobs:
   deploy:
     name: Build, deploy and verify frontend
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 
@@ -39,16 +39,14 @@ jobs:
             --tag cinemagozin-frontend:"$GITHUB_SHA" frontend
 
           package_dir="$RUNNER_TEMP/liara-frontend"
-          runtime_dir="$RUNNER_TEMP/frontend-runtime"
-          mkdir -p "$package_dir" "$runtime_dir"
+          mkdir -p "$package_dir"
           container_id="$(docker create cinemagozin-frontend:"$GITHUB_SHA")"
           trap 'docker rm "$container_id" >/dev/null' EXIT
-          docker cp "$container_id:/app/." "$runtime_dir/"
-          test -f "$runtime_dir/server.js"
-          test -d "$runtime_dir/.next/static"
-          # Bundle hidden Next.js assets inside the archive to preserve them on upload.
-          tar -C "$runtime_dir" -cf "$package_dir/frontend.tar" .
+          # Include the base filesystem so Liara never has to pull it.
+          docker export "$container_id" > "$package_dir/rootfs.tar"
           cp frontend/Dockerfile.liara "$package_dir/Dockerfile"
+          docker build --tag cinemagozin-liara-check "$package_dir"
+          docker run --rm cinemagozin-liara-check /usr/local/bin/node --check server.js
 
       - uses: actions/setup-node@v4
         with:
@@ -60,7 +58,7 @@ jobs:
         run: npm i -g @liara/cli@9
 
       - name: Deploy prepared runtime to Liara
-        timeout-minutes: 20
+        timeout-minutes: 55
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
         run: |

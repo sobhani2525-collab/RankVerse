@@ -1,10 +1,10 @@
-FROM node:20-alpine
+FROM scratch
+# The CI-built image provides Alpine, Node.js, CA certificates and the app.
+ADD rootfs.tar /
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0
-# The deploy workflow packages this directory from the built frontend image.
-ADD frontend.tar ./
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["/usr/local/bin/node", "server.js"]
