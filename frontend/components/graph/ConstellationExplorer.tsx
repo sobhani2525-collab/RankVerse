@@ -12,6 +12,7 @@ import HeroShell, { CenterCard } from "@/components/home/HeroShell";
 const MAX_CACHED_GRAPHS = 24;
 const EXAMPLE_ROUTE = "se7en-fincher-zodiac";
 const EXAMPLE_PATHS = new Map<string, readonly string[]>([
+  ["prestige-bale-machinist", ["the-prestige-2006", "christian-bale-3894", "the-machinist-2004"]],
   [EXAMPLE_ROUTE, ["se7en-1995", "david-fincher-7467", "zodiac-2007"]],
   ["shutter-island-ben-kingsley-stonehearst", ["shutter-island-2010", "ben-kingsley-2282", "stonehearst-asylum-2014"]],
 ]);
