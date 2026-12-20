@@ -71,6 +71,7 @@ jobs:
           liara deploy \
             --app="cinemagozin-web" \
             --platform="docker" \
+            --build-location="iran" \
             --port=3000 \
             --path="$RUNNER_TEMP/liara-frontend" \
             --api-token="$LIARA_TOKEN" \
