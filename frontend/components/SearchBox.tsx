@@ -135,7 +135,13 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
       />
 
       {open && (
-        <div className="absolute top-full left-0 right-0 z-20 mt-1 max-h-[28rem] overflow-y-auto rounded-lg border border-border bg-surface shadow-lg">
+        <div
+          className={`mt-1 overflow-y-auto rounded-lg border border-border bg-surface shadow-lg ${
+            scope === "galaxy"
+              ? "max-h-64 lg:absolute lg:inset-x-0 lg:top-full lg:z-20 lg:max-h-[28rem]"
+              : "absolute inset-x-0 top-full z-20 max-h-[28rem]"
+          }`}
+        >
           {loading ? (
             <div role="status" className="px-3 py-3 text-sm text-muted">در حال جست‌وجو…</div>
           ) : failed ? (
