@@ -406,7 +406,7 @@ class ListService:
 
     async def update_list(self, user_id: uuid.UUID, slug: str, payload: ListUpdate) -> UserList:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
         if lst.user_id != user_id:
             raise UnauthorizedError("You don't have permission to edit this list")
@@ -441,7 +441,7 @@ class ListService:
 
     async def delete_list(self, user_id: uuid.UUID, slug: str) -> None:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
         if lst.user_id != user_id:
             raise UnauthorizedError("You don't have permission to delete this list")
@@ -526,7 +526,7 @@ class ListService:
 
     async def add_item(self, user_id: uuid.UUID, slug: str, payload: ListItemCreate) -> ListItemPublic:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         is_following = False
@@ -593,7 +593,7 @@ class ListService:
         suggestions stay within the types the list already holds. Items
         already in the list are never offered."""
         lst = await self.repo.get_detail_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
         is_following = False
         if user_id != lst.user_id and lst.contribution_mode == ContributionMode.FOLLOWERS_ONLY:
@@ -787,7 +787,7 @@ class ListService:
 
     async def remove_item(self, user_id: uuid.UUID, slug: str, item_id: uuid.UUID) -> None:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         item = await self.repo.get_item(lst.id, item_id)
@@ -805,7 +805,7 @@ class ListService:
 
     async def reorder_items(self, user_id: uuid.UUID, slug: str, item_ids: list[uuid.UUID]) -> None:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
         if lst.user_id != user_id:
             raise UnauthorizedError("You don't have permission to edit this list")
@@ -826,7 +826,7 @@ class ListService:
         self, user_id: uuid.UUID, slug: str, item_id: uuid.UUID, is_like: bool
     ) -> ListItemVoteResult:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         item = await self.repo.get_item(lst.id, item_id)
@@ -841,7 +841,7 @@ class ListService:
 
     async def remove_item_vote(self, user_id: uuid.UUID, slug: str, item_id: uuid.UUID) -> ListItemVoteResult:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         item = await self.repo.get_item(lst.id, item_id)
@@ -861,7 +861,7 @@ class ListService:
 
     async def toggle_like(self, user_id: uuid.UUID, slug: str) -> bool:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         existing = await self.repo.get_like(lst.id, user_id)
@@ -879,7 +879,7 @@ class ListService:
 
     async def toggle_follow(self, user_id: uuid.UUID, slug: str) -> bool:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         existing = await self.repo.get_follow(lst.id, user_id)
@@ -897,7 +897,7 @@ class ListService:
 
     async def add_comment(self, user_id: uuid.UUID, slug: str, payload: CommentCreate) -> CommentPublic:
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
         comment = await self.repo.add_comment(lst.id, user_id, payload.body, payload.parent_comment_id)
@@ -929,7 +929,7 @@ class ListService:
     async def delete_comment(self, user_id: uuid.UUID, slug: str, comment_id: uuid.UUID) -> None:
         """The author can delete their comment; so can the list's owner (moderating their own list)."""
         lst = await self.repo.get_by_slug(slug)
-        if not lst:
+        if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
         comment = await self.repo.get_comment(comment_id)
         if comment is None or comment.list_id != lst.id:
@@ -957,7 +957,7 @@ class ListService:
         topped up with lists sharing a tag. Every result carries its reason;
         a list with neither overlap isn't related and isn't returned."""
         lst = await self.repo.get_with_item_ids(slug)
-        if not lst:
+        if not lst or lst.visibility == "private":
             raise NotFoundError(f"List '{slug}' not found")
         limit = settings.list_related_limit
 
@@ -995,6 +995,9 @@ class ListService:
         self, list_id: uuid.UUID, limit: int | None = None
     ) -> list[ListItemSuggestion]:
         limit = limit or settings.list_suggestion_limit
+        lst = await self.repo.get_by_id(list_id)
+        if not lst or lst.visibility == "private":
+            raise NotFoundError("List not found")
         entity_ids = await self.repo.list_item_entity_ids(list_id)
         if len(entity_ids) < 2:
             # Nothing to triangulate a shared relation from -- frontend

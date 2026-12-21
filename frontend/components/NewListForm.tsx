@@ -93,10 +93,10 @@ export default function NewListForm() {
                 <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
             )}
-            {submitting ? "در حال ساخت…" : "مرحلهٔ بعد"}
+            {submitting ? "در حال ساخت…" : "ساخت فهرست خصوصی"}
           </button>
           <p className="text-sm text-muted">
-            فهرست تا زمانی که منتشرش نکنید پیش‌نویس است و فقط خودتان آن را می‌بینید.
+            فقط خودتان این فهرست را می‌بینید. انتشار عمومی اختیاری است.
           </p>
         </div>
       </form>

@@ -57,7 +57,7 @@ class ListRepository:
     async def get_id_by_slug(self, slug: str) -> uuid.UUID | None:
         """Just the list's id (current slug or an old one): one cheap query
         for callers that don't need the list itself."""
-        return (await self.db.execute(select(UserList.id).where(_matches_slug(slug)))).scalar_one_or_none()
+        return (await self.db.execute(select(UserList.id).where(_matches_slug(slug), UserList.visibility != "private"))).scalar_one_or_none()
 
     async def get_with_item_ids(self, slug: str) -> UserList | None:
         """The list with its items (no entities, no owner) in one query."""

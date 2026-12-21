@@ -384,7 +384,16 @@ async def test_candidates_respect_add_permission(client, auth_headers, db_sessio
 
     assert (await client.get(f"/api/v1/lists/{slug}/candidates")).status_code == 401
     res = await client.get(f"/api/v1/lists/{slug}/candidates?q=a", headers=other_headers)
-    assert res.status_code == 401
+    assert res.status_code == 404
+
+    # Regular private lists use ANYONE for eventual publication.
+    created = await client.post("/api/v1/lists", headers={"Authorization": f"Bearer {create_access_token(str(test_user.id))}"},
+                                json={"title": "Personal picks", "visibility": "private"})
+    data = created.json()["data"]
+    url = f"/api/v1/lists/{data['slug']}"
+    for suffix in ("", "/candidates", "/comments", "/related"):
+        assert (await client.get(url + suffix, headers=other_headers)).status_code == 404
+    assert (await client.get(f"/api/v1/lists/{data['id']}/suggestions")).status_code == 404
 
 
 

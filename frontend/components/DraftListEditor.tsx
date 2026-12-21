@@ -47,24 +47,32 @@ function PublishBar({
           {ready
             ? `${toFaDigits(count)} آیتم در فهرست است؛ آماده انتشار است.`
             : `برای انتشار حداقل ${toFaDigits(MIN_ITEMS)} آیتم لازم است؛ ${toFaDigits(count)} از ${toFaDigits(MIN_ITEMS)} اضافه شده، ${toFaDigits(remaining)} تای دیگر مانده.`}{" "}
-          تا انتشار، فقط خودتان این فهرست را می‌بینید.
+          تغییرات خودکار ذخیره می‌شوند. برای خصوصی ماندن نیازی به انتشار نیست.
         </p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={saving || publishing}
+          onClick={() => window.location.assign("/profile#private-lists")}
+          className="h-12 rounded-xl bg-teal px-4 font-bold text-bg disabled:opacity-50"
+        >
+          پایان و بازگشت به فهرست‌های خصوصی
+        </button>
         <button
           type="button"
           onClick={onDiscard}
           className="h-12 rounded-xl border border-red-500/40 px-4 text-sm text-red-400 transition hover:bg-red-500/10"
         >
-          حذف پیش‌نویس
+          حذف فهرست خصوصی
         </button>
         <button
           type="button"
-          onClick={onPublish}
+          onClick={() => { if (confirm("همه می‌توانند این فهرست را ببینند و به آن آیتم اضافه کنند. منتشر شود؟")) onPublish(); }}
           disabled={publishing || !ready || saving}
           className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gold px-8 text-[15px] font-extrabold text-bg transition hover:bg-gold/90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
         >
-          {publishing ? "در حال انتشار..." : saving ? "در حال ذخیره آیتم‌ها..." : "انتشار فهرست"}
+          {publishing ? "در حال انتشار..." : saving ? "در حال ذخیره آیتم‌ها..." : "انتشار عمومی"}
         </button>
       </div>
     </div>
@@ -143,7 +151,7 @@ export default function DraftListEditor({ slug }: { slug: string }) {
       // Stays "publishing" through the navigation, like the old create button.
       router.push(listHref(detail.slug));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "خطا در انتشار فهرست");
+      setError(err instanceof Error ? err.message : "خطا در انتشار عمومی");
       setPublishing(false);
     }
   }
@@ -151,19 +159,19 @@ export default function DraftListEditor({ slug }: { slug: string }) {
   async function doDiscard() {
     const t = getToken();
     if (!t || !detail) return;
-    if (!confirm("این پیش‌نویس حذف می‌شود. مطمئنید؟")) return;
+    if (!confirm("این فهرست خصوصی حذف می‌شود. مطمئنید؟")) return;
     try {
       await deleteList(t, detail.slug);
       router.push("/lists");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "خطا در حذف پیش‌نویس");
+      setError(err instanceof Error ? err.message : "خطا در حذف فهرست خصوصی");
     }
   }
 
   if (missing) {
     return (
       <main className="mx-auto max-w-[760px] px-4 py-24 text-center">
-        <p className="mb-4 text-ink">این پیش‌نویس پیدا نشد.</p>
+        <p className="mb-4 text-ink">این فهرست خصوصی پیدا نشد.</p>
         <Link href="/lists/new" className="text-teal hover:underline">
           ساخت فهرست جدید
         </Link>
@@ -196,7 +204,7 @@ export default function DraftListEditor({ slug }: { slug: string }) {
             <header className="mb-10 flex flex-col gap-2 rounded-3xl border border-border bg-gradient-to-b from-surface to-surface/40 p-5 sm:p-7">
               <div className="flex items-center justify-between gap-3">
                 <span className="w-fit rounded-full border border-gold/40 bg-gold/10 px-3 py-0.5 text-xs font-bold text-gold">
-                  پیش‌نویس
+                  فهرست خصوصی
                 </span>
                 <button
                   type="button"

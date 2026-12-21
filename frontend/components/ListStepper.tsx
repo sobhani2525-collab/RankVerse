@@ -9,8 +9,8 @@ const STEPS = ["مشخصات فهرست", "افزودن آیتم‌ها"];
 export default function ListStepper({ current }: { current: 1 | 2 }) {
   return (
     <div className="mb-8">
-      <h1 className="font-display text-3xl text-ink">ساخت فهرست جدید</h1>
-      <p className="mt-2 text-sm text-muted">فیلم‌ها، سریال‌ها یا هنرمندان محبوبت را در یک فهرست جمع کن و منتشرش کن.</p>
+      <h1 className="font-display text-3xl text-ink">{current === 1 ? "ساخت فهرست جدید" : "مدیریت فهرست خصوصی"}</h1>
+      <p className="mt-2 text-sm text-muted">فیلم‌ها، سریال‌ها یا هنرمندان محبوبت را در یک فهرست جمع کن. فهرست خصوصی می‌ماند مگر اینکه خودت آن را منتشر کنی.</p>
       <ol className="mt-6 flex gap-2 text-sm" aria-label="مراحل ساخت فهرست">
         {STEPS.map((label, i) => {
           const n = i + 1;

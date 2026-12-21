@@ -13,12 +13,13 @@ export interface AddToListEntity {
   entity_type: string;
 }
 
-// A row only needs id/slug/title -- ListSummary (what getMyLists returns)
+// A row only needs id/slug/title/visibility -- ListSummary (what getMyLists returns)
 // satisfies this shape with extra fields we don't use here.
 interface MyListRow {
   id: string;
   slug: string;
   title: string;
+  visibility: string;
 }
 
 /** A 44px checkbox-style row shared by the favorites/watch-later shortcuts
@@ -179,7 +180,7 @@ export default function AddToListMenu({ entity, compact = false }: { entity: Add
                 {lists.map((list) => (
                   <CheckRow
                     key={list.id}
-                    label={list.title}
+                    label={list.visibility === "private" ? list.title + " (خصوصی)" : list.title}
                     checked={addedListIds.has(list.id)}
                     disabled={addedListIds.has(list.id)}
                     onClick={() => handleAddToList(list)}

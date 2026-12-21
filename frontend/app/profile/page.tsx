@@ -24,6 +24,7 @@ import IncompleteListCard, { isIncompleteList } from "@/components/profile/incom
 import AccountSettings from "@/components/profile/account-settings";
 import { SectionHeading } from "@/components/list-detail/ui";
 import { StarIcon, ListIcon, SwordsIcon, MessageCircleIcon } from "@/components/list-detail/icons";
+import { draftListHref } from "@/lib/list-url";
 import { toFaDigits } from "@/lib/format-number";
 import { displayTitle } from "@/lib/title";
 import CardTitle from "@/components/entities/card-title";
@@ -206,7 +207,8 @@ export default function ProfilePage() {
 
   // Its own section after Taste DNA (it's a to-watch list, not part of the
   // taste reading); #watch-later deep links land here.
-  const incompleteLists = (lists ?? []).filter(isIncompleteList);
+  const privateLists = (lists ?? []).filter((list) => list.visibility === "private");
+  const incompleteLists = (lists ?? []).filter((list) => list.visibility !== "private" && isIncompleteList(list));
   const completeLists = (lists ?? []).filter((list) => !isIncompleteList(list));
 
   const watchLaterSection = (
@@ -321,6 +323,26 @@ export default function ProfilePage() {
       {watchLaterSection}
 
       {/* --- Unfinished lists (owner-only: this page is always the viewer's own) --- */}
+      <div id="my-lists" className="scroll-mt-24">
+        <ExpandableSection
+          id="private-lists"
+          en="PRIVATE LISTS"
+          fa="فهرست‌های خصوصی من"
+          aside={<Link href="/lists/new" className="text-xs font-semibold text-gold hover:underline">+ ساخت فهرست خصوصی</Link>}
+          preview={LIST_PREVIEW}
+          gridClassName="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+          fallback={<p className="text-sm text-dim">{loadingLists ? "در حال بارگذاری…" : listsError || "فهرست خصوصی را فقط خودتان می‌بینید. برای شروع یک فهرست بسازید."}</p>}
+        >
+          {privateLists.map((list) => (
+            <Link key={list.id} href={draftListHref(list.slug)} className="flex flex-col gap-3 rounded-2xl border border-border-soft bg-surface p-5 hover:border-teal">
+              <span className="text-xs text-teal">خصوصی · {toFaDigits(list.item_count ?? 0)} آیتم</span>
+              <strong className="line-clamp-2 text-ink">{list.title}</strong>
+              <span className="mt-auto text-sm text-gold">مشاهده و ویرایش</span>
+            </Link>
+          ))}
+        </ExpandableSection>
+      </div>
+
       {incompleteLists.length > 0 && (
         <ExpandableSection
           id="my-incomplete-lists"
@@ -337,9 +359,9 @@ export default function ProfilePage() {
 
       {/* --- Lists --- */}
       <ExpandableSection
-        id="my-lists"
-        en="YOUR LISTS"
-        fa="فهرست‌های شما"
+        id="published-lists"
+        en="PUBLIC LISTS"
+        fa="فهرست‌های عمومی من"
         aside={
           <Link href="/lists/new" className="text-xs font-semibold text-gold hover:underline">
             + فهرست جدید
@@ -355,7 +377,7 @@ export default function ProfilePage() {
           ) : (
             <div className="rounded-2xl border border-border-soft bg-surface/60 px-5 py-8 text-center">
               <p className="text-sm text-muted">
-                {incompleteLists.length > 0 ? "هنوز هیچ فهرستی را کامل منتشر نکرده‌اید." : "هنوز هیچ فهرستی نساخته‌اید."}
+                {incompleteLists.length > 0 ? "هنوز هیچ فهرستی را کامل منتشر نکرده‌اید." : "هنوز فهرستی منتشر نکرده‌اید."}
               </p>
               {incompleteLists.length === 0 && (
                 <Link href="/lists/new" className="mt-4 inline-block text-sm text-gold hover:underline">
