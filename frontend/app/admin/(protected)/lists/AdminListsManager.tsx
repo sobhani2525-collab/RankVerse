@@ -257,8 +257,12 @@ export function AdminListsManager() {
 
       <section className="rounded-xl border border-border bg-surface p-5">
         <h2 className="text-base font-bold text-ink">برگزیده‌های فعلی</h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          صفحهٔ اول از بین فهرست‌های عمومی که از شنبه برگزیده شده‌اند، اولین فهرست این ترتیب را نمایش می‌دهد.
+          برای انتخاب دوبارهٔ یک فهرست قدیمی، آن را بردارید و دوباره برگزیده کنید.
+        </p>
         {featured.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">فهرست برگزیده‌ای نیست؛ صفحهٔ اصلی پرلایک‌ترین فهرست باکیفیت را نشان می‌دهد.</p>
+          <p className="mt-3 text-sm text-muted">هنوز فهرستی برگزیده نشده است.</p>
         ) : (
           <ol className="mt-3 space-y-2">
             {featured.map((f, i) => (

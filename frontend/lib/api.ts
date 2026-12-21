@@ -1,5 +1,6 @@
 import { encodeListSlug } from "./list-url";
 import { trackAnalytics } from "./ga4";
+import type { FeaturedListSummary } from "./types";
 import { Envelope, MovieDetail, MovieListItem, PersonDetail, GenreDetail, TrackDetail, TvSeriesDetail, ListSummary, ListDetail, RelatedListSummary, ListComment, ListType, ListContributionMode, EntityMini, BattleEntity, NextBattleResponse, ThemedBattle, CastVoteResponse, VoteOutcome, TasteProfile, PredictedPick, SuggestedBattle, PublicUser, ListItem, ListCandidate, DailyBattleToday, DailySide } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -536,8 +537,8 @@ export async function getBattlesTotal(revalidateSeconds: number = RANKING_TTL): 
 export const LISTS_CACHE_TAG = "lists";
 
 /** Admin-featured lists in curated order (public, non-hidden). */
-export async function getFeaturedLists(limit = 4, revalidateSeconds: number = RANKING_TTL): Promise<ListSummary[]> {
-  return fetchEnvelope<ListSummary[]>(`/lists/featured?limit=${limit}`, revalidateSeconds, [LISTS_CACHE_TAG]);
+export async function getFeaturedLists(limit = 4, revalidateSeconds: number = RANKING_TTL): Promise<FeaturedListSummary[]> {
+  return fetchEnvelope<FeaturedListSummary[]>(`/lists/featured?limit=${limit}`, revalidateSeconds, [LISTS_CACHE_TAG]);
 }
 
 // --- Public user profiles ---
@@ -564,15 +565,6 @@ export async function getListBySlug(slug: string, token?: string | null): Promis
     throw new ApiError(res.status, json.error?.message || "Failed to fetch list");
   }
   return json.data;
-}
-
-/**
- * Same read as getListBySlug (public, no token) but cacheable, for server
- * pages that can be ISR-cached (the home page's featured list). The list
- * detail page keeps the no-store variant above so likes/comments are fresh.
- */
-export async function getListBySlugCached(slug: string, revalidateSeconds: number = COMMUNITY_TTL): Promise<ListDetail> {
-  return fetchEnvelope<ListDetail>(`/lists/${encodeListSlug(slug)}`, revalidateSeconds, [LISTS_CACHE_TAG]);
 }
 
 /** Public, non-empty lists for sitemap.xml. */

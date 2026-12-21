@@ -84,7 +84,11 @@ async def test_featured_endpoint_order_and_reorder(client, db_session, test_user
     for lst in (a, b):
         r = await client.patch(f"/api/v1/admin/lists/{lst.id}", headers=admin_headers, json={"is_featured": True})
         assert r.status_code == 200
-    assert await _slugs(client, "/api/v1/lists/featured") == ["list-alpha", "list-bravo"]
+    response = await client.get("/api/v1/lists/featured")
+    assert response.status_code == 200
+    rows = response.json()["data"]
+    assert [row["slug"] for row in rows] == ["list-alpha", "list-bravo"]
+    assert all(row["featured_at"] and row["owner_username"] == test_user.username for row in rows)
 
     res = await client.post(
         "/api/v1/admin/lists/featured/reorder", headers=admin_headers, json={"ids": [str(b.id), str(a.id)]}

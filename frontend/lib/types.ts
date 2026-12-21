@@ -307,6 +307,10 @@ export interface ListSummary {
   item_count?: number;
 }
 
+export interface FeaturedListSummary extends ListSummary {
+  featured_at?: string | null;
+}
+
 export interface ListDetail extends ListSummary {
   updated_at?: string | null;
   items: ListItem[];

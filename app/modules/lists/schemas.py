@@ -189,6 +189,10 @@ class ListSummary(BaseModel):
     item_count: int = 0
 
 
+class FeaturedListSummary(ListSummary):
+    featured_at: datetime | None = None
+
+
 class RelatedListSummary(ListSummary):
     # Why this list is related: how many items it shares with the source
     # list, and/or a tag both carry. At least one is always set.

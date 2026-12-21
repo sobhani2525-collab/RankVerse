@@ -13,11 +13,12 @@ import DailyBattle from "@/components/home/DailyBattle";
 import HomeLists from "@/components/home/HomeLists";
 import BackToTop from "@/components/BackToTop";
 import {
-  getRankingsPage, getHeroGraphs, getListsTotal, getBattlesTotal, getPeoplePage, getMovieBySlug, discoverLists, getListBySlugCached, getFeaturedLists, LISTS_CACHE_TAG, RANKING_TTL,
+  getRankingsPage, getHeroGraphs, getListsTotal, getBattlesTotal, getPeoplePage, getMovieBySlug, getFeaturedLists,
 } from "@/lib/api";
 import { toHomeTitle } from "@/lib/home-data";
+import { POOL_SIZE, weeklyFeaturedList } from "@/lib/home-lists";
 import { rethrowOutsideBuild } from "@/lib/isr";
-import { ListDetail, ListSummary, MovieDetail, MovieListItem } from "@/lib/types";
+import { MovieDetail, MovieListItem } from "@/lib/types";
 
 export const revalidate = 1800;
 
@@ -42,28 +43,6 @@ async function fetchDetails(slugs: string[]): Promise<{ details: MovieDetail[] }
     if (ok.length === 0) break;
   }
   return { details };
-}
-
-const OTHER_FEATURED = 6;
-
-function shuffled<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-/** The hero «Featured list» in full, plus up to OTHER_FEATURED more admin-featured lists as cards. */
-async function loadFeatured(): Promise<{ main: ListDetail | null; others: ListSummary[] }> {
-  // All featured lists, shuffled: the page is ISR-cached, so the pick changes each time it regenerates.
-  const featured = shuffled(await getFeaturedLists(20));
-  if (featured.length > 0) {
-    return { main: await getListBySlugCached(featured[0].slug), others: featured.slice(1, 1 + OTHER_FEATURED) };
-  }
-  const [popular] = await discoverLists({ sort: "popular", page_size: 1 }, RANKING_TTL, [LISTS_CACHE_TAG]);
-  return { main: popular ? await getListBySlugCached(popular.slug) : null, others: [] };
 }
 
 export default function HomePage() {
@@ -118,8 +97,7 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
   const [movieRes, extrasRes, featuredListRes] = await Promise.allSettled([
     moviePage,
     moviePage.then((page) => fetchDetails(page.items.slice(0, DETAILED).map((m) => m.slug))),
-    // فهرست‌های برگزیدهٔ ادمین؛ اگر نبود، پرلایک‌ترین فهرست باکیفیت (فیلتر کیفیت پیش‌فرض بک‌اند).
-    loadFeatured(),
+    getFeaturedLists(POOL_SIZE),
   ]);
 
   const movies: MovieListItem[] = movieRes.status === "fulfilled" ? movieRes.value.items : [];
@@ -130,8 +108,8 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
         ? movieRes.reason.message
         : "خطا در دریافت اطلاعات"
       : null;
-  const featuredList = featuredListRes.status === "fulfilled" ? featuredListRes.value.main : null;
-  const otherFeatured = featuredListRes.status === "fulfilled" ? featuredListRes.value.others : [];
+  const featuredLists = featuredListRes.status === "fulfilled" ? featuredListRes.value : [];
+  const featuredList = weeklyFeaturedList(featuredLists);
 
   const extras = extrasRes.status === "fulfilled" ? extrasRes.value : { details: [] };
   const detailById = new Map<string, MovieDetail>();
@@ -156,6 +134,7 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
             </div>
           )}
         </section>
+        <HomeLists featured={featuredList} initialPicked={featuredLists} />
       </>
     );
   }
@@ -180,7 +159,7 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
         </div>
       </section>
       <SimilarTasters />
-      <HomeLists featured={featuredList} initialPicked={otherFeatured} />
+      <HomeLists featured={featuredList} initialPicked={featuredLists} />
       <BackToTop />
     </>
   );

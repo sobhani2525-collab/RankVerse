@@ -24,7 +24,7 @@ from app.modules.lists.graph import (
 from app.modules.lists.suggest import build_profile, explain_candidate
 from app.modules.lists.title_hints import parse_title_hints
 from app.modules.lists.schemas import (
-    CandidateReason, ListCreate, ListUpdate, ListItemCreate, ListSummary, ListDetail,
+    CandidateReason, FeaturedListSummary, ListCreate, ListUpdate, ListItemCreate, ListSummary, ListDetail,
     ListItemPublic, EntityMini, EntityRef, CommentCreate, CommentPublic, ListItemVoteResult,
     ListItemSuggestion, RelatedListSummary, ListCandidate,
 )
@@ -477,8 +477,11 @@ class ListService:
             entities_by_list[entity.list_id].append(entity)
         return [self._to_summary_with_preview(lst, entities_by_list[lst.id]) for lst in lists], total
 
-    async def featured(self, limit: int) -> list[ListSummary]:
-        return [self._to_summary_with_preview(lst) for lst in await self.repo.featured(limit)]
+    async def featured(self, limit: int) -> list[FeaturedListSummary]:
+        return [
+            FeaturedListSummary(**self._to_summary_with_preview(lst).model_dump(), featured_at=lst.featured_at)
+            for lst in await self.repo.featured(limit)
+        ]
 
     async def similar_lists(self, title: str, limit: int = 5) -> list[dict]:
         """Existing public lists whose title looks like `title`, best match

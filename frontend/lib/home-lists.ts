@@ -1,4 +1,4 @@
-import type { ListSummary } from "@/lib/types";
+import type { FeaturedListSummary, ListSummary } from "@/lib/types";
 
 export type ListTab = "foryou" | "fresh" | "picked";
 
@@ -18,6 +18,32 @@ export function discoverQueryFor(tab: ListTab): { sort: "newest" | "popular"; pa
 
 /** Pool size for fresh and featured lists. Popular recommendations use a smaller pool. */
 export const POOL_SIZE = 20;
+
+const tehranDate = new Intl.DateTimeFormat("en", {
+  timeZone: "Asia/Tehran",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+});
+
+function tehranCalendarDay(date: Date): Date {
+  const parts = tehranDate.formatToParts(date);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** The first eligible admin pick since Saturday in Tehran, in curated order. */
+export function weeklyFeaturedList(lists: FeaturedListSummary[], now = new Date()): FeaturedListSummary | null {
+  const start = tehranCalendarDay(now);
+  start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 1) % 7);
+  return lists.find((list) => {
+    if (list.visibility !== "public" || !list.owner_username || !list.item_count || !list.featured_at) return false;
+    const featuredAt = new Date(list.featured_at);
+    return Number.isFinite(featuredAt.getTime()) && featuredAt <= now && tehranCalendarDay(featuredAt) >= start;
+  }) ?? null;
+}
 
 export function shuffle<T>(items: T[]): T[] {
   const a = [...items];
