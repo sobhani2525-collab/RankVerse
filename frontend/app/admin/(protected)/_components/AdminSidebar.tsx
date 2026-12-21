@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "سلامت زیرساخت", href: "/admin/health" },
   { label: "SEO و کشف محتوا", href: "/admin/seo" },
   { label: "هشدارها", href: "/admin/alerts" },
+  { label: "گفت‌وگوها", href: "/admin/mail" },
   { label: "پیام‌های کاربران", href: "/admin/messages" },
   { label: "Audit Log", href: "/admin/audit-log" },
 ];

@@ -103,3 +103,27 @@ class UserFollow(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class DirectMessage(Base):
+    """NULL on either side denotes the shared support inbox."""
+    __tablename__ = "direct_messages"
+    __table_args__ = (
+        CheckConstraint("sender IS NOT NULL OR recipient IS NOT NULL"),
+        CheckConstraint("sender <> recipient"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sender: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    recipient: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    admin_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_accounts.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(String(2000))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    seen: Mapped[bool] = mapped_column(default=False)
+
+
+class MessageBlock(Base):
+    __tablename__ = "message_blocks"
+
+    owner: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    peer: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)

@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.modules.users.messaging import mailbox, user_mail
 
 from app.modules.entities.router import router as entities_router
 from app.modules.ranking.router import router as ranking_router
@@ -67,3 +68,7 @@ api_router.include_router(recommendations_router)
 api_router.include_router(taste_router)
 # sync router lives under /api/v1/internal/sync — internal-only, not part of the public surface
 api_router.include_router(sync_router)
+
+
+api_router.include_router(user_mail)
+api_router.include_router(mailbox(True))
