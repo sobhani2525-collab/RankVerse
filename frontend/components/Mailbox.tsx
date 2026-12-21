@@ -17,14 +17,16 @@ const input =
   "min-w-0 flex-1 rounded-xl border border-border bg-surface2 p-3 text-sm text-ink";
 
 export default function Mailbox({
+  initialPeer,
   admin = false,
   token = "",
 }: {
+  initialPeer?: Peer;
   admin?: boolean;
   token?: string;
 }) {
   const [threads, setThreads] = useState<Thread[]>([]);
-  const [peer, choose] = useState<Peer>();
+  const [peer, choose] = useState<Peer | undefined>(initialPeer);
   const [username, setUsername] = useState("");
   const [error, fail] = useState("");
   const [version, refresh] = useState(0);

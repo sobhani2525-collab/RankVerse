@@ -14,7 +14,10 @@ export default function LoginPage() {
       </p>
 
       <div className="mt-8">
-        <LoginForm onSuccess={() => router.push("/")} />
+        <LoginForm onSuccess={() => {
+          const to = new URLSearchParams(window.location.search).get("to");
+          router.push(to ? "/messages?to=" + encodeURIComponent(to) : "/");
+        }} />
       </div>
 
       <p className="mt-4 text-center text-sm">

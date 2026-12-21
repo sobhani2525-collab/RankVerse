@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { AuthorAvatar } from "@/components/lists/list-card";
 import ListTicketCard from "@/components/lists/list-ticket-card";
 import TasteDnaSection from "@/components/TasteDnaSection";
+import MessageButton from "@/components/profile/message-button";
 import ProfileStats from "@/components/profile/profile-stats";
 import ExpandableSection from "@/components/profile/expandable-section";
 import { SectionHeading } from "@/components/list-detail/ui";
@@ -58,6 +59,7 @@ export default async function PublicProfilePage({
             </p>
           )}
           {user.bio && <p className="mt-3 max-w-xl whitespace-pre-line text-[15px] leading-8 text-ink/85">{user.bio}</p>}
+          <MessageButton id={user.id} username={user.username} />
         </div>
       </div>
 
