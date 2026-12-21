@@ -1,6 +1,6 @@
 "use client";
 import { encodeListSlug } from "@/lib/list-url";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAuthGate } from "@/contexts/AuthGateContext";
@@ -42,7 +42,7 @@ function CheckRow({
       disabled={disabled}
       className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 text-start text-sm text-ink transition hover:bg-surface-2 disabled:cursor-default"
     >
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 break-words py-2">{label}</span>
       <span
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition ${
           checked ? "border-teal bg-teal/15 text-teal" : "border-border text-transparent"
@@ -56,37 +56,19 @@ function CheckRow({
   );
 }
 
-/**
- * "+ افزودن به فهرست…" -- opens a "MY LISTS" popover, anchored to the
- * trigger's right edge and expanding leftward (matching RTL reading
- * direction): the user's own lists (favoriting and watch-later have their
- * own buttons in the action row, so they aren't duplicated here) as checkbox rows (lazy-loaded on open), and
- * an inline quick-create row last. Mirrors SearchBox's dropdown shell
- * (relative container, absolute panel, click-outside-to-close).
- */
 export default function AddToListMenu({ entity, compact = false }: { entity: AddToListEntity; compact?: boolean }) {
   const router = useRouter();
   const { getToken } = useAuth();
   const { requireAuth } = useAuthGate();
 
-  const [open, setOpen] = useState(false);
+
   const [lists, setLists] = useState<MyListRow[] | null>(null);
   const [loadingLists, setLoadingLists] = useState(false);
   const [addedListIds, setAddedListIds] = useState<Set<string>>(new Set());
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   function loadLists() {
     const token = getToken();
@@ -98,13 +80,10 @@ export default function AddToListMenu({ entity, compact = false }: { entity: Add
       .finally(() => setLoadingLists(false));
   }
 
-  function handleToggleOpen() {
+  function handleOpen() {
     requireAuth(() => {
-      setOpen((prev) => {
-        const next = !prev;
-        if (next) loadLists();
-        return next;
-      });
+      dialogRef.current?.showModal();
+      loadLists();
     });
   }
 
@@ -153,11 +132,11 @@ export default function AddToListMenu({ entity, compact = false }: { entity: Add
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div>
       <button
         type="button"
-        onClick={handleToggleOpen}
-        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={handleOpen}
         className={compact
           ? "flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-border px-2 py-1 text-xs font-bold text-ink transition hover:border-gold/50 focus-visible:outline-gold"
           : "flex h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-extrabold text-bg transition hover:bg-ink/90"}
@@ -166,17 +145,31 @@ export default function AddToListMenu({ entity, compact = false }: { entity: Add
         <span>افزودن به فهرست{compact ? "" : "…"}</span>
       </button>
 
-      {open && (
-        <div className={`mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface ${compact ? "" : "absolute right-0 top-full z-20 w-72 shadow-lg"}`}>
-          <div className="flex items-center gap-2 border-b border-border-soft px-3.5 py-2.5">
-            <span className="text-xs text-muted">فهرست‌های من</span>
+      <dialog
+        ref={dialogRef}
+        aria-label="فهرست‌های من"
+        className="fixed inset-0 m-auto max-h-[85dvh] w-[min(28rem,92vw)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/65"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div>
+          <div className="flex items-center justify-between border-b border-border-soft px-4 py-2">
+            <h2 className="text-base font-bold">فهرست‌های من</h2>
+            <button
+              type="button"
+              aria-label="بستن"
+              onClick={() => dialogRef.current?.close()}
+              className="grid size-10 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2 hover:text-ink"
+            >
+              ×
+            </button>
           </div>
-
           <div>
             {loadingLists ? (
               <p className="px-3.5 py-2.5 text-xs text-muted">در حال بارگذاری...</p>
             ) : lists && lists.length > 0 ? (
-              <div className="max-h-48 overflow-y-auto">
+              <div className="max-h-[45dvh] overflow-y-auto overscroll-contain">
                 {lists.map((list) => (
                   <CheckRow
                     key={list.id}
@@ -228,7 +221,7 @@ export default function AddToListMenu({ entity, compact = false }: { entity: Add
             {error && <p className="mt-1.5 text-[11px] text-gold">{error}</p>}
           </div>
         </div>
-      )}
+      </dialog>
     </div>
   );
 }
