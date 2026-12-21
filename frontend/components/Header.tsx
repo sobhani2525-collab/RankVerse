@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { authFetch } from "@/lib/api";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,7 +22,30 @@ const NAV_LINKS = [
 ];
 
 export default function Header() {
-  const { user, isAuthenticated, loading, logout } = useAuth();
+  const { user, token, isAuthenticated, loading, logout } = useAuth();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    setUnread(0);
+    if (!token || !isAuthenticated) return;
+    let latest = 0;
+    const poll = () => {
+      if (document.hidden) return;
+      const request = ++latest;
+      authFetch<number>("/mail/unread", token)
+        .then(n => { if (request === latest) setUnread(n); })
+        .catch(() => {});
+    };
+    poll();
+    const timer = window.setInterval(poll, 15000);
+    window.addEventListener("mail-read", poll);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      latest++;
+      window.clearInterval(timer);
+      window.removeEventListener("mail-read", poll);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [token, isAuthenticated]);
   const { openLoginModal } = useAuthGate();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -116,10 +140,10 @@ export default function Header() {
           </button>
 
           <div className="flex h-9 items-center gap-2">
-            {!loading && isAuthenticated && <NotificationBell />}
+            {!loading && isAuthenticated && <NotificationBell unreadMail={unread} />}
             {!loading &&
               (isAuthenticated && user ? (
-                <UserMenu username={user.username} avatarKey={user.avatar_key} onLogout={logout} />
+                <UserMenu unread={unread} username={user.username} avatarKey={user.avatar_key} onLogout={logout} />
               ) : (
                 // The login modal links to /register, so one button covers both.
                 <button onClick={openLoginModal} className="btn-primary whitespace-nowrap text-sm hover:opacity-90">

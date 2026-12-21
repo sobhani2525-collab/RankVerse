@@ -19,7 +19,7 @@ const DROPDOWN_SIZE = 10;
 
 const faNumber = (n: number) => n.toLocaleString("fa-IR");
 
-export default function NotificationBell() {
+export default function NotificationBell({ unreadMail = 0 }: { unreadMail?: number }) {
   const { token } = useAuth();
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -139,6 +139,7 @@ export default function NotificationBell() {
     }
   }
 
+  const total = count + unreadMail;
   if (!token) return null;
 
   return (
@@ -148,15 +149,15 @@ export default function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="true"
-        aria-label={count > 0 ? `اعلان‌ها، ${faNumber(count)} خوانده‌نشده` : "اعلان‌ها"}
+        aria-label={total > 0 ? `اعلان‌ها، ${faNumber(total)} خوانده‌نشده` : "اعلان‌ها"}
         className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border text-ink transition hover:border-gold/40"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" />
         </svg>
-        {count > 0 && (
+        {total > 0 && (
           <span className="absolute -left-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-bg">
-            {count > 99 ? `${faNumber(99)}+` : faNumber(count)}
+            {total > 99 ? `${faNumber(99)}+` : faNumber(total)}
           </span>
         )}
       </button>
@@ -174,9 +175,21 @@ export default function NotificationBell() {
               disabled={count === 0}
               className="text-xs text-teal transition hover:opacity-80 disabled:text-muted"
             >
-              خواندن همه
+              {unreadMail ? "خواندن سایر اعلان‌ها" : "خواندن همه"}
             </button>
           </div>
+
+          {unreadMail > 0 && (
+            <Link
+              href="/messages"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 border-b border-border bg-gold/10 px-4 py-3 text-sm font-bold text-gold hover:bg-gold/20"
+            >
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-gold" />
+              {faNumber(unreadMail)} پیام خوانده‌نشده
+              <span className="ms-auto text-xs">مشاهده پیام‌ها</span>
+            </Link>
+          )}
 
           {failed ? (
             <div className="px-4 py-6 text-center text-sm text-muted">
@@ -187,7 +200,7 @@ export default function NotificationBell() {
             </div>
           ) : items === null ? (
             <div className="px-4 py-6 text-center text-sm text-muted">در حال بارگذاری…</div>
-          ) : items.length === 0 ? (
+          ) : items.length === 0 ? unreadMail ? null : (
             <div className="px-4 py-6 text-center text-sm text-muted">اعلانی ندارید.</div>
           ) : (
             <ul className="max-h-96 overflow-y-auto">
