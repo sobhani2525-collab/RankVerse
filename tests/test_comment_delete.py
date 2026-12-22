@@ -101,3 +101,27 @@ async def test_list_owner_can_moderate_and_replies_go_with_the_parent(client, au
     assert (await client.delete(f"/api/v1/lists/{slug}/comments/{parent}", headers=auth_headers)).status_code == 200
     assert await _list_comment_count(client, slug) == 0
     assert (await client.get(f"/api/v1/lists/{slug}/comments")).json()["data"] == []
+
+
+async def test_reply_likes(client, auth_headers, other_headers, movie):
+    slug = await _list_slug(client, auth_headers)
+    for target in (f"entities/{movie.id}", f"lists/{slug}"):
+        url = f"/api/v1/{target}/comments"
+        parent = (await client.post(url, headers=auth_headers, json={"body": "hello"})).json()["data"]["id"]
+        reply = (await client.post(url, headers=auth_headers, json={
+            "body": "reply", "parent_comment_id": parent,
+        })).json()["data"]
+        assert reply["parent_comment_id"] == parent
+        like = f"{url}/{reply['id']}/like"
+        assert (await client.put(like + "?liked=true")).status_code == 401
+        for _ in range(2):
+            res = await client.put(like + "?liked=true", headers=other_headers)
+            assert res.json()["data"] == {"liked": True, "like_count": 1}
+        for headers, liked in [(other_headers, True), (auth_headers, False), ({}, False)]:
+            rows = (await client.get(url, headers=headers)).json()["data"]
+            row = next(c for c in rows if c["id"] == reply["id"])
+            assert row["liked"] is liked and row["like_count"] == 1
+        res = await client.put(like + "?liked=false", headers=other_headers)
+        assert res.json()["data"] == {"liked": False, "like_count": 0}
+        await client.delete(f"{url}/{parent}", headers=auth_headers)
+        assert (await client.get(url)).json()["data"] == []

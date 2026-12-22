@@ -903,11 +903,13 @@ class ListService:
         if not lst or (lst.visibility == "private" and lst.user_id != user_id):
             raise NotFoundError(f"List '{slug}' not found")
 
+        parent = await self.repo.get_comment(payload.parent_comment_id) if payload.parent_comment_id else None
+        if payload.parent_comment_id and (not parent or parent.list_id != lst.id):
+            raise NotFoundError("Comment not found")
         comment = await self.repo.add_comment(lst.id, user_id, payload.body, payload.parent_comment_id)
         await ContributionStatsComputer(self.db).compute_contribution_stats(user_id)
         await self.db.commit()
         snippet = payload.body.strip()[: settings.notif_payload_text_max]
-        parent = await self.repo.get_comment(payload.parent_comment_id) if payload.parent_comment_id else None
         if parent is not None and parent.user_id != lst.user_id:
             # Replying to someone else: they get the reply notice; the owner still hears about the comment.
             await self._notify_list_owner("comment_replied", lst, user_id, comment_id=str(comment.id), snippet=snippet,
@@ -951,7 +953,10 @@ class ListService:
             raise NotFoundError(f"List '{slug}' not found")
 
         comments = await self.repo.list_comments(list_id)
-        return [CommentPublic.model_validate(c) for c in comments]
+        return [
+            CommentPublic.model_validate(c).model_copy(update={"username": username})
+            for c, username in comments
+        ]
 
     # --- Related lists ---
 

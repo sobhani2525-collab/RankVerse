@@ -812,14 +812,17 @@ class ListRepository:
         await self.db.flush()
         return len(ids)
 
-    async def list_comments(self, list_id: uuid.UUID) -> list[ListComment]:
+    async def list_comments(self, list_id: uuid.UUID) -> list[tuple[ListComment, str]]:
+        from app.modules.users.models import User
+
         stmt = (
-            select(ListComment)
+            select(ListComment, User.username)
+            .join(User, User.id == ListComment.user_id)
             .where(ListComment.list_id == list_id)
             .order_by(ListComment.created_at.asc())
         )
         result = await self.db.execute(stmt)
-        return list(result.scalars().all())
+        return list(result.tuples().all())
 
     async def increment_view(self, list_id: uuid.UUID) -> None:
         await self.db.execute(

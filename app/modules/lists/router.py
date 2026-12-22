@@ -1,5 +1,7 @@
 import uuid
 
+from app.modules.comment_likes import with_likes, set_like
+from app.modules.lists.models import ListCommentLike
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -365,11 +367,33 @@ async def delete_comment(
     return envelope(data={"deleted": True})
 
 
+@router.put("/lists/{slug}/comments/{comment_id}/like")
+async def like_list_comment(
+    slug: str,
+    comment_id: uuid.UUID,
+    liked: bool,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.exceptions import NotFoundError
+
+    service = ListService(db)
+    lst = await service.repo.get_by_slug(slug)
+    if not lst or (lst.visibility == "private" and lst.user_id != current_user.id):
+        raise NotFoundError("List not found")
+    comment = await service.repo.get_comment(comment_id)
+    if not comment or comment.list_id != lst.id:
+        raise NotFoundError("Comment not found")
+    return envelope(data=await set_like(db, ListCommentLike, comment_id, current_user.id, liked))
+
+
 @router.get("/lists/{slug}/comments")
-async def list_comments(slug: str, db: AsyncSession = Depends(get_read_db)):
+async def list_comments(slug: str, db: AsyncSession = Depends(get_read_db),
+    current_user: User | None = Depends(get_current_user_optional),
+):
     service = ListService(db)
     comments = await service.list_comments(slug)
-    return envelope(data=[c.model_dump() for c in comments])
+    return envelope(data=await with_likes(db, ListCommentLike, comments, current_user))
 
 
 @router.get("/lists/{slug}/related")

@@ -378,10 +378,14 @@ class EntityService:
     async def add_comment(self, user_id: uuid.UUID, username: str, entity_id: uuid.UUID, payload: EntityCommentCreate) -> EntityCommentPublic:
         if not await self.repo.get_by_id(entity_id):
             raise NotFoundError("Entity not found")
-        comment = await self.repo.add_comment(entity_id, user_id, payload.body)
+        if payload.parent_comment_id:
+            parent = await self.repo.get_comment(payload.parent_comment_id)
+            if not parent or parent.entity_id != entity_id:
+                raise NotFoundError("Comment not found")
+        comment = await self.repo.add_comment(entity_id, user_id, payload.body, payload.parent_comment_id)
         await self.db.commit()
         return EntityCommentPublic(
-            id=comment.id, user_id=user_id, username=username, body=comment.body, created_at=comment.created_at
+            id=comment.id, user_id=user_id, username=username, body=comment.body, parent_comment_id=comment.parent_comment_id, created_at=comment.created_at
         )
 
     async def delete_comment(self, user_id: uuid.UUID, entity_id: uuid.UUID, comment_id: uuid.UUID) -> None:
@@ -396,7 +400,7 @@ class EntityService:
     async def list_comments(self, entity_id: uuid.UUID) -> list[EntityCommentPublic]:
         rows = await self.repo.list_comments(entity_id)
         return [
-            EntityCommentPublic(id=c.id, user_id=c.user_id, username=u, body=c.body, created_at=c.created_at)
+            EntityCommentPublic(id=c.id, user_id=c.user_id, username=u, body=c.body, parent_comment_id=c.parent_comment_id, created_at=c.created_at)
             for c, u in rows
         ]
 

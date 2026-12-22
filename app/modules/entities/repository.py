@@ -293,8 +293,8 @@ class EntityRepository:
         )
         return [(e, int(n)) for e, n in (await self.db.execute(stmt)).all()]
 
-    async def add_comment(self, entity_id: uuid.UUID, user_id: uuid.UUID, body: str) -> EntityComment:
-        comment = EntityComment(entity_id=entity_id, user_id=user_id, body=body)
+    async def add_comment(self, entity_id: uuid.UUID, user_id: uuid.UUID, body: str, parent_comment_id: uuid.UUID | None = None) -> EntityComment:
+        comment = EntityComment(entity_id=entity_id, user_id=user_id, body=body, parent_comment_id=parent_comment_id)
         self.db.add(comment)
         await self.db.flush()
         return comment

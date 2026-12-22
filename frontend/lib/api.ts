@@ -779,7 +779,11 @@ export async function getEntityComments(entityId: string): Promise<ListComment[]
   return fetchEnvelope<ListComment[]>(`/entities/${entityId}/comments`, 0);
 }
 
-export async function addEntityComment(token: string, entityId: string, payload: { body: string }): Promise<ListComment> {
+export function commentPath(entityId?: string, slug?: string) {
+  return entityId ? `/entities/${entityId}/comments` : `/lists/${encodeListSlug(slug ?? "")}/comments`;
+}
+
+export async function addEntityComment(token: string, entityId: string, payload: { body: string; parent_comment_id?: string }): Promise<ListComment> {
   return authFetch(`/entities/${entityId}/comments`, token, { method: "POST", body: payload });
 }
 

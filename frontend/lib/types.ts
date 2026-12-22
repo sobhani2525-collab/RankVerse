@@ -332,6 +332,8 @@ export interface RelatedListSummary extends ListSummary {
 }
 
 export interface ListComment {
+  liked?: boolean;
+  like_count?: number;
   id: string;
   user_id: string;
   username: string | null;

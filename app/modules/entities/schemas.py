@@ -171,6 +171,7 @@ class TrackDetail(BaseModel):
 
 
 class EntityCommentCreate(BaseModel):
+    parent_comment_id: uuid.UUID | None = None
     body: str = Field(min_length=1, max_length=2000)
 
 

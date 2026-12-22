@@ -1,3 +1,5 @@
+from app.modules.comment_likes import with_likes, set_like
+from app.modules.entities.models import EntityCommentLike
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -176,10 +178,28 @@ async def delete_entity_comment(
     return envelope(data={"deleted": True})
 
 
+@router.put("/entities/{entity_id}/comments/{comment_id}/like")
+async def like_entity_comment(
+    entity_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    liked: bool,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.exceptions import NotFoundError
+
+    comment = await EntityRepository(db).get_comment(comment_id)
+    if not comment or comment.entity_id != entity_id:
+        raise NotFoundError("Comment not found")
+    return envelope(data=await set_like(db, EntityCommentLike, comment_id, current_user.id, liked))
+
+
 @router.get("/entities/{entity_id}/comments")
-async def list_entity_comments(entity_id: uuid.UUID, db: AsyncSession = Depends(get_read_db)):
+async def list_entity_comments(entity_id: uuid.UUID, db: AsyncSession = Depends(get_read_db),
+    current_user: User | None = Depends(get_current_user_optional),
+):
     comments = await EntityService(db).list_comments(entity_id)
-    return envelope(data=[c.model_dump() for c in comments])
+    return envelope(data=await with_likes(db, EntityCommentLike, comments, current_user))
 
 
 @router.post("/entities/{entity_id}/comments")
