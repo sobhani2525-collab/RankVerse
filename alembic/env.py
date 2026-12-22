@@ -23,7 +23,7 @@ from app.modules.alerts import models as alerts_models  # noqa
 from app.modules.contact import models as contact_models  # noqa
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -56,10 +56,23 @@ async def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
 
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
+    try:
+        async with connectable.connect() as connection:
+            if connection.dialect.name != "postgresql":
+                await connection.run_sync(do_run_migrations)
+                return
 
-    await connectable.dispose()
+            # Serialize replica startup before Alembic reads the current revision.
+            # A session lock survives migrations with autocommit blocks.
+            async with connection.begin():
+                await connection.exec_driver_sql("SELECT pg_advisory_lock(7349201851)")
+            try:
+                await connection.run_sync(do_run_migrations)
+            finally:
+                await connection.rollback()
+                await connection.exec_driver_sql("SELECT pg_advisory_unlock(7349201851)")
+    finally:
+        await connectable.dispose()
 
 
 if context.is_offline_mode():
