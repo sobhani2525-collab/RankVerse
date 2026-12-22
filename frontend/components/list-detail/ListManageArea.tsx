@@ -1,4 +1,5 @@
 "use client";
+import { getListBySlug } from "@/lib/api";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useAuthGate } from "@/contexts/AuthGateContext";
@@ -18,7 +19,7 @@ import { PlusIcon } from "./icons";
 export default function ListManageArea() {
   const { token } = useAuth();
   const { requireAuth } = useAuthGate();
-  const { slug, detail, following, refresh } = useListViewer();
+  const { slug, detail, following, refresh, setItemsDetail } = useListViewer();
   const [managing, setManaging] = useState(false);
   const [adding, setAdding] = useState(false);
 
@@ -32,21 +33,42 @@ export default function ListManageArea() {
   // A logged-out visitor's follower status is unknown until they log in, so
   // don't pre-validate it -- show the button for anything but owner_only and
   // let the backend's permission check surface the real answer post-login.
-  const showAdd = token ? canAddAuthed : detail.contribution_mode !== "owner_only";
+  const capacity = detail.item_limit ?? 150;
+  const count = Math.max(detail.item_count ?? 0, detail.items.length);
+  const canAdd = token ? canAddAuthed : detail.contribution_mode !== "owner_only";
+  const showAdd = canAdd && count < capacity;
   // An item still being saved has no real id yet to reorder or remove.
   const savingItem = detail.items.some((i) => i.id.startsWith("temp-"));
 
-  function toggleManaging() {
+  const [preparing, setPreparing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  async function prepareEditor(force = false) {
+    if (!force && detail.items.length >= (detail.item_count ?? 0)) return true;
+    setPreparing(true);
+    setLoadError(false);
+    try {
+      const full = await getListBySlug(slug, token);
+      setItemsDetail({ ...full, item_count: full.items.length });
+      return true;
+    } catch {
+      setLoadError(true);
+      return false;
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  async function toggleManaging() {
+    if (!managing && !(await prepareEditor())) return;
     if (managing) refresh();
     setManaging((v) => !v);
   }
 
   function openAdd() {
-    requireAuth(() => {
-      if (managing) {
-        setManaging(false);
-        refresh();
-      }
+    requireAuth(async () => {
+      if (!(await prepareEditor(managing))) return;
+      setManaging(false);
       setAdding(true);
     });
   }
@@ -56,6 +78,13 @@ export default function ListManageArea() {
   return (
     <section aria-labelledby="list-nodes-heading" className="flex flex-col">
       <div className="mb-6 border-b border-border-soft pb-5 lg:mb-9 lg:pb-7" id="list-nodes-heading">
+        {canAdd && (
+          <p className="mb-3 text-sm text-muted" role="status">
+            {count.toLocaleString("fa-IR")} آیتم از سقف {capacity.toLocaleString("fa-IR")}
+            {count >= capacity && " · ظرفیت تکمیل است. آیتم‌های فعلی حفظ می‌شوند."}
+          </p>
+        )}
+        {loadError && <p role="alert">دریافت فهرست ناموفق بود. دوباره تلاش کنید.</p>}
         <SectionHeading
           en="NODES"
           fa="آیتم‌های فهرست"
@@ -66,7 +95,7 @@ export default function ListManageArea() {
                   <button
                     type="button"
                     onClick={toggleManaging}
-                    disabled={savingItem}
+                    disabled={savingItem || preparing}
                     aria-pressed={managing}
                     className={`${toolButton} border-border font-normal text-muted hover:border-teal/40 hover:text-teal disabled:opacity-50`}
                   >
@@ -77,6 +106,7 @@ export default function ListManageArea() {
                   <button
                     type="button"
                     onClick={openAdd}
+                    disabled={preparing}
                     className={`${toolButton} border-dashed border-[#4CC9A6] bg-[rgba(76,201,166,0.08)] text-[#4CC9A6] hover:bg-[rgba(76,201,166,0.14)]`}
                   >
                     <PlusIcon size={16} />
@@ -100,7 +130,7 @@ export default function ListManageArea() {
         />
       ) : (
         <ConstellationSpine
-          addSlot={showAdd && <AddItemNode open={adding} onOpen={openAdd} onClose={() => setAdding(false)} />}
+          addSlot={(showAdd || savingItem) && <AddItemNode open={adding} onOpen={openAdd} onClose={() => setAdding(false)} />}
         />
       )}
     </section>

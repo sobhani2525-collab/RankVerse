@@ -292,8 +292,12 @@ class ListService:
             return is_following
         return False
 
-    async def get_list_detail(self, slug: str, current_user_id: uuid.UUID | None) -> ListDetail:
-        lst = await self.repo.get_detail_by_slug(slug)
+    async def get_list_detail(
+        self, slug: str, current_user_id: uuid.UUID | None, item_offset: int | None = None
+    ) -> ListDetail:
+        page_size = 12
+        lst = (await self.repo.detail_header(slug) if item_offset is not None
+               else await self.repo.get_detail_by_slug(slug))
         if not lst:
             raise NotFoundError(f"List '{slug}' not found")
 
@@ -301,8 +305,20 @@ class ListService:
             raise NotFoundError(f"List '{slug}' not found")
 
         is_owner = (current_user_id == lst.user_id) if current_user_id else False
-        ordered = _display_order(lst)
-        entities = [item.entity for item in ordered]
+        if item_offset is None:
+            ordered = _display_order(lst)
+            entities = [item.entity for item in ordered]
+            total = len(ordered)
+        else:
+            # One lookahead supplies the edge between successive pages.
+            window = await self.repo.detail_page(lst, item_offset, page_size + 1)
+            ordered = window[:page_size]
+            entities = [item.entity for item in window]
+            if item_offset == 0 and len(window) > page_size:
+                entities = await self.repo.graph_entities(lst)
+                total = len(entities)
+            else:
+                total = await self.repo.count_items(lst.id) if item_offset else len(window)
 
         # The view itself is counted after the response (record_list_view);
         # the page shows the count including this visit, as before.
@@ -318,7 +334,9 @@ class ListService:
             async with _side_session() as side:
                 side_repo = ListRepository(side)
                 social = await side_repo.social_summary(lst.id, current_user_id)
-                votes = await side_repo.item_vote_summary(lst.id, current_user_id)
+                votes = await side_repo.item_vote_summary(
+                    lst.id, current_user_id, [i.id for i in ordered] if item_offset is not None else None
+                )
             return social, votes
 
         # Independent of each other, so they overlap: ~2-3 sequential round
@@ -330,7 +348,9 @@ class ListService:
         my_votes = {item_id: mine for item_id, (_, _, mine) in votes.items() if mine is not None}
 
         items = []
-        for item, node in zip(ordered, graph_items):
+        graph_by_id = {node.entity_id: node for node in graph_items}
+        for item in ordered:
+            node = graph_by_id.get(item.entity_id) or _build_graph_items([item.entity], [])[0]
             ranking = item.entity.ranking
             items.append(ListItemPublic(
                 id=item.id,
@@ -353,6 +373,8 @@ class ListService:
         priority = [p.strip() for p in settings.list_graph_edge_priority.split(",") if p.strip()]
 
         return ListDetail(
+            item_count=total,
+            item_limit=lst.item_limit,
             id=lst.id,
             slug=lst.slug,
             title=lst.title,
@@ -378,14 +400,15 @@ class ListService:
             is_following=is_following,
             is_owner=is_owner,
             edges=compute_edges(
-                graph_items, priority, cast_depth, settings.list_graph_max_genres_per_edge
-            ),
-            backlinks=compute_backlinks(graph_items, cast_depth),
+                graph_items, priority, cast_depth, settings.list_graph_max_genres_per_edge,
+                rank_offset=item_offset or 0,
+            )[:len(ordered)],
+            backlinks=[] if item_offset else compute_backlinks(graph_items, cast_depth),
             dna=compute_dna(
                 graph_items, cast_depth,
                 settings.list_graph_hub_limit, settings.list_graph_hub_min_items,
-            ) if graph_items else None,
-            battle_pair=pick_battle_pair(graph_items, cast_depth),
+            ) if graph_items and not item_offset else None,
+            battle_pair=None if item_offset else pick_battle_pair(graph_items, cast_depth),
             contributor_count=contributor_count,
             is_active=is_list_active(contributor_count),
         )

@@ -38,6 +38,8 @@ class AdminListRow(BaseModel):
     entity_type: str | None
     visibility: str
     item_count: int
+    item_limit: int = 150
+    is_watch_later: bool = False
     like_count: int
     comment_count: int
     created_at: datetime
@@ -48,6 +50,7 @@ class AdminListRow(BaseModel):
 
 
 class AdminListUpdate(BaseModel):
+    item_limit: int | None = Field(default=None, ge=150, le=2147483647, strict=True)
     is_featured: bool | None = None
     featured_order: int | None = None
     is_hidden_from_discovery: bool | None = None

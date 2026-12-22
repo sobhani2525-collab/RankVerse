@@ -21,7 +21,7 @@ import { SITE_LOCALE, SITE_NAME, absoluteUrl, excerpt } from "@/lib/site";
 import type { ListComment, ListDetail } from "@/lib/types";
 
 // Shared by generateMetadata and the page so one request hits the API once.
-const loadList = cache((slug: string) => getListBySlug(slug));
+const loadList = cache((slug: string) => getListBySlug(slug, null, 0));
 
 const MAX_NAMES_IN_DESCRIPTION = 4;
 
@@ -39,7 +39,7 @@ function itemNoun(detail: ListDetail): string {
 
 function listDescription(detail: ListDetail): string {
   if (detail.description?.trim()) return excerpt(detail.description, 160);
-  const count = detail.items.length;
+  const count = (detail.item_count ?? detail.items.length);
   const owner = detail.owner_username ? ` ساخته‌ی ${detail.owner_username}` : "";
   if (count === 0) return `فهرست «${detail.title}»${owner} در ${SITE_NAME}.`;
   const names = detail.items
@@ -69,7 +69,7 @@ export async function generateMetadata({
   const path = listHref(detail.slug);
   const description = listDescription(detail);
   const isPrivate = detail.visibility !== "public";
-  const isEmpty = detail.items.length === 0;
+  const isEmpty = (detail.item_count ?? detail.items.length) === 0;
   const first = detail.items[0]?.entity;
   const image = detail.cover_image_url || (first ? entityPosterUrl(first, "w780") : null);
   const keywords = [
@@ -121,7 +121,7 @@ function listJsonLd(detail: ListDetail) {
         description: listDescription(detail),
         url,
         inLanguage: "fa-IR",
-        numberOfItems: detail.items.length,
+        numberOfItems: (detail.item_count ?? detail.items.length),
         ...(detail.owner_username
           ? { author: { "@type": "Person", name: detail.owner_username } }
           : {}),
@@ -175,7 +175,7 @@ export default async function ListDetailPage({
   if (detail.slug !== slug) permanentRedirect(listHref(detail.slug));
 
   return (
-    <ListViewerProvider slug={detail.slug} initialDetail={detail}>
+    <ListViewerProvider key={detail.id} slug={detail.slug} initialDetail={detail}>
       <ListBattleProvider>
       <main className="mx-auto max-w-[1440px] px-4 pb-8 lg:px-20">
         {detail.visibility === "public" && (
@@ -188,7 +188,7 @@ export default async function ListDetailPage({
         )}
         <div className="flex flex-col gap-8 pb-9 pt-8 lg:flex-row lg:items-start lg:gap-14 lg:pb-14 lg:pt-[72px]">
           <ListHero detail={detail} />
-          {detail.dna && <ListDNA dna={detail.dna} itemCount={detail.items.length} contributorCount={detail.contributor_count ?? 0} isActive={detail.is_active ?? false} />}
+          {detail.dna && <ListDNA dna={detail.dna} itemCount={(detail.item_count ?? detail.items.length)} contributorCount={detail.contributor_count ?? 0} isActive={detail.is_active ?? false} />}
         </div>
 
         <div className="flex flex-col gap-12 lg:flex-row lg:items-start lg:gap-14">

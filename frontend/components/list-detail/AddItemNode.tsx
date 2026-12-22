@@ -83,6 +83,7 @@ export default function AddItemNode({
   // Ticked candidates by entity id, in tick order (a Map keeps insertion order).
   const [selected, setSelected] = useState<Map<string, ListCandidate>>(new Map());
   const rootRef = useRef<HTMLDivElement>(null);
+  const remaining = (detail.item_limit ?? 150) - detail.items.length;
   const nextRank = detail.items.length + 1;
 
   useEffect(() => {
@@ -126,7 +127,7 @@ export default function AddItemNode({
   function toggle(candidate: ListCandidate) {
     setSelected((current) => {
       const next = new Map(current);
-      if (!next.delete(candidate.entity.id)) next.set(candidate.entity.id, candidate);
+      if (!next.delete(candidate.entity.id) && next.size < remaining) next.set(candidate.entity.id, candidate);
       return next;
     });
   }
@@ -294,6 +295,7 @@ export default function AddItemNode({
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={!checked && selected.size >= remaining}
                         onChange={() => toggle(candidate)}
                         aria-label={`انتخاب ${title}`}
                         className="sr-only"

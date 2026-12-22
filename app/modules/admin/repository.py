@@ -54,6 +54,7 @@ class AdminListRepository:
         hidden: bool | None,
         entity_type: str | None,
         min_items: int | None,
+        watch_later: bool = False,
         sort: str,
         page: int,
         page_size: int,
@@ -61,7 +62,7 @@ class AdminListRepository:
         item_count = self._item_count().label("item_count")
         stmt = (
             select(UserList, item_count, func.count().over().label("total"))
-            .where(UserList.is_watch_later.is_(False))
+            .where(UserList.is_watch_later.is_(watch_later))
             .options(joinedload(UserList.owner))
         )
         if q:

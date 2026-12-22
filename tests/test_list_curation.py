@@ -184,3 +184,39 @@ async def test_discover_search_matches_title_and_description_with_persian_foldin
     assert await _slugs(client, base + "zzz-nothing") == []
     # A literal % or _ in the query is not a wildcard.
     assert await _slugs(client, base + "%25") == []
+
+
+async def test_capacity_preserves_legacy_items_and_admin_can_raise_it(
+    client, db_session, test_user, auth_headers, admin_headers,
+):
+    lst = await _make_list(db_session, test_user, "Large list", 151)
+    url = f"/api/v1/lists/{lst.slug}"
+    admin_url = f"/api/v1/admin/lists/{lst.id}"
+    entity = await EntityRepository(db_session).create_entity(
+        entity_type="movie", external_id=None, external_source=None,
+        title="Extra", slug="extra", attributes={},
+    )
+    await db_session.commit()
+    payload = {"entity_id": str(entity.id)}
+    assert (await client.post(url + "/items", headers=auth_headers, json=payload)).status_code == 400
+    data = (await client.get(url, headers=auth_headers)).json()["data"]
+    assert data["item_limit"] == 150
+    assert len(data["items"]) == 151
+    invalid = await client.patch(admin_url, headers=admin_headers, json={"item_limit": 149})
+    assert invalid.status_code in (400, 422)
+    raised = await client.patch(admin_url, headers=admin_headers, json={"item_limit": 152})
+    assert raised.json()["data"]["item_limit"] == 152
+    assert (await client.post(url + "/items", headers=auth_headers, json=payload)).status_code == 200
+
+
+async def test_list_pages_preserve_graph_and_order(client, db_session, test_user, auth_headers):
+    lst = await _make_list(db_session, test_user, "Paged list", 25)
+    url = f"/api/v1/lists/{lst.slug}"
+    full = (await client.get(url, headers=auth_headers)).json()["data"]
+    pages = [(await client.get(url, params={"item_offset": offset}, headers=auth_headers)).json()["data"]
+             for offset in (0, 12, 24)]
+    assert [len(page["items"]) for page in pages] == [12, 12, 1]
+    assert all(page["item_count"] == 25 for page in pages)
+    assert pages[0]["dna"] == full["dna"]
+    for field in ("items", "edges"):
+        assert [entry for page in pages for entry in page[field]] == full[field]

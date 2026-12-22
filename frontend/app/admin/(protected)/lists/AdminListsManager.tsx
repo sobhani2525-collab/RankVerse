@@ -13,6 +13,8 @@ interface AdminListRow {
   entity_type: string | null;
   visibility: string;
   item_count: number;
+  item_limit: number;
+  is_watch_later: boolean;
   like_count: number;
   comment_count: number;
   created_at: string;
@@ -129,6 +131,7 @@ export function AdminListsManager() {
   const [featured, setFeatured] = useState<AdminListRow[]>([]);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
+  const [watchLater, setWatchLater] = useState(false);
   const [onlyFeatured, setOnlyFeatured] = useState(false);
   const [onlyHidden, setOnlyHidden] = useState(false);
   const [entityType, setEntityType] = useState("");
@@ -146,6 +149,7 @@ export function AdminListsManager() {
     setLoading(true);
     const qs = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE), sort });
     if (q.trim()) qs.set("q", q.trim());
+    if (watchLater) qs.set("watch_later", "true");
     if (onlyFeatured) qs.set("featured", "true");
     if (onlyHidden) qs.set("hidden", "true");
     if (entityType) qs.set("entity_type", entityType);
@@ -163,7 +167,7 @@ export function AdminListsManager() {
     } finally {
       setLoading(false);
     }
-  }, [page, q, onlyFeatured, onlyHidden, entityType, minItems, sort]);
+  }, [page, q, watchLater, onlyFeatured, onlyHidden, entityType, minItems, sort]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -294,6 +298,10 @@ export function AdminListsManager() {
             <option value="tv_series">سریال</option>
             <option value="person">هنرمند</option>
           </select>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={watchLater} onChange={(e) => { setWatchLater(e.target.checked); setPage(1); }} />
+            فقط فهرست‌های «بعداً می‌بینم»
+          </label>
           <input value={minItems} onChange={(e) => { setMinItems(e.target.value.replace(/\D/g, "")); setPage(1); }} placeholder="حداقل آیتم" inputMode="numeric" className={`${field} w-28`} />
           <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} className={field}>
             <option value="newest">تازه‌ترین</option>
@@ -314,7 +322,7 @@ export function AdminListsManager() {
               <tr>
                 <th className="px-3 py-2">عنوان</th>
                 <th className="px-3 py-2">صاحب</th>
-                <th className="px-3 py-2">آیتم</th>
+                <th className="px-3 py-2">تعداد / سقف آیتم‌ها</th>
                 <th className="px-3 py-2">لایک</th>
                 <th className="px-3 py-2">کامنت</th>
                 <th className="px-3 py-2">تاریخ</th>
@@ -335,7 +343,22 @@ export function AdminListsManager() {
                       <span dir="ltr" className="block truncate text-[11px] text-muted">{row.slug}</span>
                     </td>
                     <td className="px-3 py-2 text-muted">{row.owner_username}</td>
-                    <td className="num px-3 py-2">{toFaDigits(row.item_count)}</td>
+                    <td className="px-3 py-2">
+                      <form key={row.item_limit} className="flex items-center gap-2" onSubmit={(event) => {
+                        event.preventDefault();
+                        const item_limit = Number(new FormData(event.currentTarget).get("capacity"));
+                        if (item_limit !== row.item_limit) patch(row, { item_limit }, "سقف فهرست ذخیره شد");
+                      }}>
+                        <span>{toFaDigits(row.item_count)} /</span>
+                        <input type="number" name="capacity" required min={150} max={2147483647}
+                          defaultValue={row.item_limit} aria-label={`سقف آیتم‌های ${row.title}`}
+                          className="w-20 rounded border border-border bg-bg p-1 text-center" />
+                        <button type="submit" disabled={busyId !== null} className="text-xs text-teal">ثبت سقف</button>
+                      </form>
+                    </td>
+                    {row.is_watch_later ? (
+                      <td colSpan={7} className="text-muted">فهرست شخصی · فقط تنظیم سقف</td>
+                    ) : <>
                     <td className="num px-3 py-2">{toFaDigits(row.like_count)}</td>
                     <td className="num px-3 py-2">{toFaDigits(row.comment_count)}</td>
                     <td className="px-3 py-2 text-xs text-muted">{new Date(row.created_at).toLocaleDateString("fa-IR")}</td>
@@ -367,8 +390,9 @@ export function AdminListsManager() {
                         حذف
                       </button>
                     </td>
+                    </>}
                   </tr>
-                  {row.visibility === "public" && !row.is_featured && (
+                  {!row.is_watch_later && row.visibility === "public" && !row.is_featured && (
                     <tr className="border-b border-border/60 bg-bg/60">
                       <td colSpan={10} className="px-4 py-2">
                         <button type="button" aria-expanded={notesListId === row.id} onClick={() => setNotesListId(notesListId === row.id ? null : row.id)} className="min-h-10 rounded border border-border px-3 text-sm text-ink hover:border-gold/40">

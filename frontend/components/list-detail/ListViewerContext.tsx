@@ -112,7 +112,7 @@ export function ListViewerProvider({
   useEffect(() => {
     if (authLoading || !token) return;
     let cancelled = false;
-    getListBySlug(slug, token)
+    getListBySlug(slug, token, 0)
       .then((next) => {
         if (!cancelled) applyDetail(next);
       })
@@ -145,7 +145,7 @@ export function ListViewerProvider({
       // The effect above only refetches when initialDetail changes, which it doesn't
       // on the draft page (client-held state); refetch here so syncing always ends.
       if (token) {
-        getListBySlug(slug, token)
+        getListBySlug(slug, token, 0)
           .then(applyDetail)
           .catch(() => {})
           .finally(stopSyncing);

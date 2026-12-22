@@ -104,12 +104,14 @@ async def similar_lists(
 async def get_list(
     slug: str,
     background_tasks: BackgroundTasks,
+    item_offset: int | None = Query(None, ge=0),
     current_user: User | None = Depends(get_current_user_optional),
     db: AsyncSession = Depends(get_read_db),
 ):
     service = ListService(db)
-    detail = await service.get_list_detail(slug, current_user.id if current_user else None)
-    background_tasks.add_task(record_list_view, detail.id)
+    detail = await service.get_list_detail(slug, current_user.id if current_user else None, item_offset)
+    if not item_offset:
+        background_tasks.add_task(record_list_view, detail.id)
     return envelope(data=detail.model_dump())
 
 

@@ -57,6 +57,7 @@ async def admin_lists(
     hidden: bool | None = None,
     entity_type: str | None = None,
     min_items: int | None = Query(None, ge=0),
+    watch_later: bool = False,
     sort: str = Query("newest", pattern="^(newest|popular|items)$"),
     page: int = Query(1, ge=1),
     page_size: int = Query(30, ge=1, le=100),
@@ -65,7 +66,7 @@ async def admin_lists(
 ):
     rows, total = await AdminListService(db).search(
         q=q, featured=featured, hidden=hidden, entity_type=entity_type,
-        min_items=min_items, sort=sort, page=page, page_size=page_size,
+        min_items=min_items, watch_later=watch_later, sort=sort, page=page, page_size=page_size,
     )
     return envelope(
         data=[r.model_dump(mode="json") for r in rows],

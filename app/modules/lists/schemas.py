@@ -201,6 +201,7 @@ class RelatedListSummary(ListSummary):
 
 
 class ListDetail(ListSummary):
+    item_limit: int = 150
     updated_at: datetime | None = None
     items: list[ListItemPublic] = []
     is_liked: bool = False

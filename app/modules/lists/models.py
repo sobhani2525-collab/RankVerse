@@ -27,6 +27,7 @@ class ContributionMode(str, enum.Enum):
 
 class UserList(Base):
     __tablename__ = "user_lists"
+    item_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=150, server_default="150")
     __table_args__ = (
         Index("ix_user_lists_user_visibility", "user_id", "visibility"),
         Index("ix_user_lists_entity_type", "entity_type"),

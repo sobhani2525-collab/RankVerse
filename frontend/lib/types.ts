@@ -312,6 +312,7 @@ export interface FeaturedListSummary extends ListSummary {
 }
 
 export interface ListDetail extends ListSummary {
+  item_limit?: number;
   updated_at?: string | null;
   items: ListItem[];
   is_liked: boolean;

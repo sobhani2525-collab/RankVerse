@@ -261,12 +261,13 @@ def compute_edge(
 
 
 def compute_edges(
-    items: list[GraphItem], priority: list[str], cast_depth: int, max_genres: int
+    items: list[GraphItem], priority: list[str], cast_depth: int, max_genres: int,
+    *, rank_offset: int = 0,
 ) -> list[ListEdge]:
-    """edges[i] connects rank i+1 to rank i+2; len == max(0, len(items) - 1)."""
+    """Connect consecutive items using their absolute ranks in the list."""
     freq = _genre_frequency(items)
     return [
-        compute_edge(items[i], items[i + 1], i + 1, priority, cast_depth, max_genres, freq)
+        compute_edge(items[i], items[i + 1], rank_offset + i + 1, priority, cast_depth, max_genres, freq)
         for i in range(len(items) - 1)
     ]
 

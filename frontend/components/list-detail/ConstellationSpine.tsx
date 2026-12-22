@@ -1,4 +1,7 @@
 "use client";
+import { useState } from "react";
+import { getListBySlug } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { toFaDigits } from "@/lib/format-number";
 import { battleOpponents, EDGE_STYLES } from "@/lib/list-constellation";
 import ListNodeItem from "./ListNodeItem";
@@ -35,8 +38,34 @@ function RankNode({ rank, ranked, className = "" }: { rank: number; ranked: bool
  * grows, the card rises, and the edge from the previous item fades in.
  */
 export default function ConstellationSpine({ addSlot }: { addSlot?: React.ReactNode }) {
-  const { detail, justAddedEntityId } = useListViewer();
+  const { detail, justAddedEntityId, setItemsDetail, slug } = useListViewer();
+  const { token } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { items } = detail;
+  const hasMore = items.length < (detail.item_count ?? items.length);
+
+  async function loadMore() {
+    if (loading) return;
+    setFailed(false);
+    setLoading(true);
+    try {
+      const page = await getListBySlug(slug, token, items.length);
+      setItemsDetail((current) => {
+        if (current.items !== detail.items) return current;
+        return {
+          ...current,
+          items: [...current.items, ...page.items],
+          edges: [...(current.edges ?? []), ...(page.edges ?? [])],
+          item_count: page.item_count,
+        };
+      });
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
   const edges = detail.edges ?? [];
   const ranked = detail.is_ranked || detail.list_type === "community_ordered";
 
@@ -56,12 +85,12 @@ export default function ConstellationSpine({ addSlot }: { addSlot?: React.ReactN
       <ol className="flex flex-col">
         {items.map((item, index) => {
           const rank = index + 1;
-          const edge = edges[index];
+          const edge = index + 1 < items.length ? edges[index] : undefined;
           const isLast = index === items.length - 1;
           const isNew = item.entity.id === justAddedEntityId;
           const beforeNew = !!justAddedEntityId && items[index + 1]?.entity.id === justAddedEntityId;
           // The last item's line runs on down to the add node.
-          const line = edge ? EDGE_STYLES[edge.kind].line : isLast && addSlot ? "border-dashed border-[#2C4A48]" : null;
+          const line = edge ? EDGE_STYLES[edge.kind].line : isLast && !hasMore && addSlot ? "border-dashed border-[#2C4A48]" : null;
           return (
             // Keyed by entity (unique per list) so the optimistic item keeps
             // its DOM node -- and doesn't replay its entrance -- when the
@@ -88,7 +117,7 @@ export default function ConstellationSpine({ addSlot }: { addSlot?: React.ReactN
               </div>
               {!isLast && edge && <EdgeConnector edge={edge} className={beforeNew ? "rv-fade-in" : ""} />}
               {!isLast && !edge && <div className="h-6" />}
-              {isLast && addSlot && (
+              {isLast && !hasMore && addSlot && (
                 <div className="flex gap-3 lg:gap-6" aria-hidden="true">
                   <div className="flex h-6 w-9 shrink-0 justify-center lg:h-8 lg:w-[52px]">
                     <div className="w-0 border-r-2 border-dashed border-[#2C4A48]" />
@@ -99,7 +128,19 @@ export default function ConstellationSpine({ addSlot }: { addSlot?: React.ReactN
           );
         })}
       </ol>
-      {addSlot}
+      {hasMore ? (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          {failed && <p role="alert">دریافت آیتم‌ها ناموفق بود. دوباره تلاش کنید.</p>}
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loading}
+            className="min-h-11 rounded-xl border border-teal px-6 text-sm font-bold text-teal hover:bg-teal/10 disabled:opacity-60"
+          >
+            {loading ? "در حال دریافت…" : "نمایش بیشتر"}
+          </button>
+        </div>
+      ) : addSlot}
     </div>
   );
 }

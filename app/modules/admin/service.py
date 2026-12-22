@@ -95,6 +95,7 @@ class AdminListService:
     @staticmethod
     def _curation(lst: UserList) -> dict:
         return {
+            "item_limit": lst.item_limit,
             "is_featured": lst.is_featured,
             "featured_order": lst.featured_order,
             "is_hidden_from_discovery": lst.is_hidden_from_discovery,
@@ -110,6 +111,8 @@ class AdminListService:
             entity_type=lst.entity_type,
             visibility=lst.visibility,
             item_count=item_count,
+            item_limit=lst.item_limit,
+            is_watch_later=lst.is_watch_later,
             like_count=lst.like_count,
             comment_count=lst.comment_count,
             created_at=lst.created_at,
@@ -133,10 +136,12 @@ class AdminListService:
         self, admin: AdminAccount, list_id: uuid.UUID, payload: AdminListUpdate, request: Request | None = None
     ) -> AdminListRow:
         lst = await self.repo.get(list_id)
-        if lst is None or lst.is_watch_later:
+        if lst is None or (lst.is_watch_later and payload.model_fields_set != {"item_limit"}):
             raise NotFoundError("List not found")
         fields = payload.model_fields_set
         curation_before = self._curation(lst)
+        if payload.item_limit is not None:
+            lst.item_limit = payload.item_limit
 
         if payload.is_featured is True and not lst.is_featured:
             if lst.visibility != "public":

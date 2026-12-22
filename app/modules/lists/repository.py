@@ -3,10 +3,12 @@ from datetime import datetime
 
 from sqlalchemy import Row, select, func, case, update, delete, or_, exists, union, null, false
 from sqlalchemy.dialects.postgresql import array as sa_array
-from sqlalchemy.orm import selectinload, joinedload
+from sqlalchemy.orm import selectinload, joinedload, load_only
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.exceptions import ValidationError
+from app.modules.lists.models import ListType
 from app.modules.entities.models import Entity, EntityRanking, RelationshipEdge
 from app.modules.lists.models import (
     UserList, UserListItem, ListLike, ListFollow, ListComment, ListItemLike,
@@ -63,6 +65,38 @@ class ListRepository:
         """The list with its items (no entities, no owner) in one query."""
         stmt = select(UserList).options(joinedload(UserList.items)).where(_matches_slug(slug))
         return (await self.db.execute(stmt)).unique().scalar_one_or_none()
+
+    async def detail_header(self, slug: str) -> UserList | None:
+        stmt = select(UserList).options(joinedload(UserList.owner)).where(_matches_slug(slug))
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    @staticmethod
+    def display_order(lst: UserList):
+        if lst.list_type == ListType.COMMUNITY_ORDERED:
+            score = func.coalesce(UserListItem.like_score, settings.list_item_score_global_avg)
+            return score.desc(), UserListItem.added_at, UserListItem.id
+        return UserListItem.position, UserListItem.id
+
+    async def detail_page(self, lst: UserList, offset: int, size: int) -> list[UserListItem]:
+        stmt = (
+            select(UserListItem)
+            .where(UserListItem.list_id == lst.id)
+            .order_by(*self.display_order(lst))
+            .offset(offset).limit(size)
+            .options(joinedload(UserListItem.entity).joinedload(Entity.ranking))
+        )
+        return list((await self.db.scalars(stmt)).all())
+
+    async def graph_entities(self, lst: UserList) -> list[Entity]:
+        # Only the first page needs whole-list DNA. Skip all item notes,
+        # rankings and other card data outside the requested page.
+        stmt = (
+            select(Entity).join(UserListItem, Entity.id == UserListItem.entity_id)
+            .where(UserListItem.list_id == lst.id)
+            .order_by(*self.display_order(lst))
+            .options(load_only(Entity.id, Entity.title, Entity.slug, Entity.attributes, Entity.entity_type))
+        )
+        return list((await self.db.scalars(stmt)).all())
 
     async def get_detail_by_slug(self, slug: str) -> UserList | None:
         """get_by_slug plus each item entity's ranking row (for the
@@ -392,6 +426,13 @@ class ListRepository:
         position: int,
         added_by_user_id: uuid.UUID,
     ) -> UserListItem:
+        # Serialize writers on the parent, then count in a fresh statement
+        # so a concurrent insert committed while waiting is visible.
+        capacity = (await self.db.execute(
+            select(UserList.item_limit).where(UserList.id == list_id).with_for_update()
+        )).scalar_one()
+        if await self.count_items(list_id) >= capacity:
+            raise ValidationError(f"ظرفیت این فهرست تکمیل است. سقف فهرست {capacity} آیتم است.")
         item = UserListItem(
             list_id=list_id,
             entity_id=entity_id,
@@ -688,7 +729,7 @@ class ListRepository:
         return {row[0]: row[1] for row in result.all()}
 
     async def item_vote_summary(
-        self, list_id: uuid.UUID, user_id: uuid.UUID | None
+        self, list_id: uuid.UUID, user_id: uuid.UUID | None, item_ids: list[uuid.UUID] | None = None
     ) -> dict[uuid.UUID, tuple[int, int, bool | None]]:
         """item_vote_counts_for_list and user_item_votes_for_list in one query:
         item id -> (likes, dislikes, the viewer's own vote or None)."""
@@ -709,6 +750,8 @@ class ListRepository:
             .where(UserListItem.list_id == list_id)
             .group_by(ListItemLike.list_item_id)
         )
+        if item_ids is not None:
+            stmt = stmt.where(ListItemLike.list_item_id.in_(item_ids))
         return {
             row[0]: (int(row[1] or 0), int(row[2] or 0), None if row[3] is None else bool(row[3]))
             for row in (await self.db.execute(stmt)).all()

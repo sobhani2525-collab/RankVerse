@@ -555,11 +555,12 @@ export async function getPublicUserLists(username: string): Promise<ListSummary[
   return fetchEnvelope<ListSummary[]>(`/users/${encodeURIComponent(username)}/lists`, COMMUNITY_TTL);
 }
 
-export async function getListBySlug(slug: string, token?: string | null): Promise<ListDetail> {
+export async function getListBySlug(slug: string, token?: string | null, itemOffset?: number): Promise<ListDetail> {
+  const path = `/lists/${encodeListSlug(slug)}` + (itemOffset === undefined ? "" : `?item_offset=${itemOffset}`);
   if (token) {
-    return authFetch<ListDetail>(`/lists/${encodeListSlug(slug)}`, token);
+    return authFetch<ListDetail>(path, token);
   }
-  const res = await fetchWithTimeout(`/lists/${encodeListSlug(slug)}`, { cache: "no-store" });
+  const res = await fetchWithTimeout(path, { cache: "no-store" });
   const json: Envelope<ListDetail> = await res.json();
   if (!res.ok || json.error) {
     throw new ApiError(res.status, json.error?.message || "Failed to fetch list");
