@@ -57,7 +57,11 @@ export default function ListDNA({
   isActive?: boolean;
 }) {
   const genres = dna.genres.slice(0, MAX_GENRES);
-  const maxDecade = Math.max(0, ...dna.decades.map((d) => d.count));
+  const decades = [...dna.decades]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+    .sort((a, b) => a.decade - b.decade);
+  const maxDecade = Math.max(1, ...decades.map((d) => d.count));
 
   return (
     <aside
@@ -110,14 +114,14 @@ export default function ListDNA({
         </div>
       )}
 
-      {dna.decades.length > 0 && (
+      {decades.length > 0 && (
         <div className="flex flex-col gap-2.5">
           <BlockLabel en="DECADES" fa="دهه‌ها" />
-          <div className="flex h-14 items-end gap-4">
-            {dna.decades.map((d) => (
-              <div key={d.decade} className="flex flex-col items-center gap-1.5">
+          <div className="flex items-end gap-2">
+            {decades.map((d) => (
+              <div key={d.decade} className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center">
                 <div
-                  className={`w-9 rounded ${d.count === maxDecade ? "bg-gold" : "bg-border"}`}
+                  className={`w-full max-w-9 rounded ${d.count === maxDecade ? "bg-gold" : "bg-border"}`}
                   style={{ height: `${Math.max(6, Math.round((d.count / maxDecade) * 36))}px` }}
                   title={`${toFaDigits(d.count)} عنوان`}
                 />
