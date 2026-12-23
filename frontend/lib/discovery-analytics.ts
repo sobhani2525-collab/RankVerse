@@ -1,11 +1,13 @@
 import { gaConfigured, trackAnalytics } from "./ga4";
 
-type DiscoveryEvent = "Tonight pick opened" | "List item opened";
+type DiscoveryEvent = "Home intent clicked" | "Tonight pick opened" | "List item opened";
 type DiscoveryProperties = { destination: string; placement: string };
 
 export function trackDiscovery(event: DiscoveryEvent, props: DiscoveryProperties) {
   if (gaConfigured) {
-    if (event === "Tonight pick opened") {
+    if (event === "Home intent clicked") {
+      trackAnalytics("home_intent_click", { destination: props.destination });
+    } else if (event === "Tonight pick opened") {
       trackAnalytics("movie_finder_start", { surface: "tonight" });
     } else {
       trackAnalytics("list_item_opened");

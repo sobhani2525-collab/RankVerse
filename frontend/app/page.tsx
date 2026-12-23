@@ -51,9 +51,11 @@ export default function HomePage() {
     <main className="bg-[#0b0d1c]">
       <HomePicksProvider>
         <HomeDiscovery />
-        <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-8 sm:px-6" role="status">در حال بارگذاری کهکشان…</div>}>
-          <HomeGalaxy />
-        </Suspense>
+        <div id="home-galaxy" tabIndex={-1} className="scroll-mt-24">
+          <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-8 sm:px-6" role="status">در حال بارگذاری کهکشان…</div>}>
+            <HomeGalaxy />
+          </Suspense>
+        </div>
         <Suspense fallback={<p className="mx-auto max-w-7xl px-6 py-10 text-muted" role="status">در حال دریافت محتوای سینماگزین…</p>}>
           <HomeSections moviePage={moviePage} />
         </Suspense>

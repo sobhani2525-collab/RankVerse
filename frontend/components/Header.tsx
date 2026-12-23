@@ -76,7 +76,7 @@ export default function Header() {
 
   return (
     <header className="relative z-40 border-b border-border bg-surface px-4 py-3 sm:px-6 sm:py-[16.5px]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-2 gap-y-3 sm:gap-x-4 md:flex-nowrap">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-2 gap-y-3 sm:gap-x-4 lg:flex-nowrap">
         <Link href="/" aria-label="سینماگزین" className="shrink-0">
           <Image
             src="/header-logo.png"
@@ -85,11 +85,11 @@ export default function Header() {
             height={724}
             sizes="(min-width: 768px) 144px, 132px"
             priority
-            className="h-11 w-auto md:h-12"
+            className="h-11 w-auto lg:h-12"
           />
         </Link>
 
-        <nav aria-label="ناوبری اصلی" className="hidden shrink-0 items-center gap-1 md:flex">
+        <nav aria-label="ناوبری اصلی" className="hidden shrink-0 items-center gap-1 lg:flex">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.label}
@@ -109,7 +109,7 @@ export default function Header() {
 
         {/* Below md the box is hidden until the magnifier is tapped, then drops to its own full-width row. */}
         <SearchBox
-          className={`order-last w-full min-w-0 md:order-none md:block md:w-auto md:flex-1 ${searchOpen ? "" : "hidden"}`}
+          className={`order-last w-full min-w-0 lg:order-none lg:block lg:w-auto lg:flex-1 ${searchOpen ? "" : "hidden"}`}
         />
 
         <div className="flex shrink-0 items-center gap-2">
@@ -118,7 +118,7 @@ export default function Header() {
             onClick={() => setSearchOpen((o) => !o)}
             aria-expanded={searchOpen}
             aria-label={searchOpen ? "بستن جستجو" : "جستجو"}
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-ink transition hover:border-gold/40 md:hidden ${searchOpen ? "border-gold/40" : "border-border"}`}
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-ink transition hover:border-gold/40 lg:hidden ${searchOpen ? "border-gold/40" : "border-border"}`}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -132,7 +132,7 @@ export default function Header() {
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
             aria-label={menuOpen ? "بستن منو" : "باز کردن منو"}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border text-ink transition hover:border-gold/40 md:hidden"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border text-ink transition hover:border-gold/40 lg:hidden"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -147,8 +147,8 @@ export default function Header() {
               ) : (
                 // The login modal links to /register, so one button covers both.
                 <button onClick={openLoginModal} className="btn-primary whitespace-nowrap text-sm hover:opacity-90">
-                  <span className="md:hidden">ورود</span>
-                  <span className="hidden md:inline">ورود / ثبت‌نام</span>
+                  <span className="lg:hidden">ورود</span>
+                  <span className="hidden lg:inline">ورود / ثبت‌نام</span>
                 </button>
               ))}
           </div>
@@ -159,7 +159,7 @@ export default function Header() {
         <nav
           id="mobile-nav"
           aria-label="ناوبری اصلی"
-          className="absolute inset-x-0 top-full border-b border-border bg-surface px-4 py-3 shadow-2xl shadow-black/50 md:hidden"
+          className="absolute inset-x-0 top-full border-b border-border bg-surface px-4 py-3 shadow-2xl shadow-black/50 lg:hidden"
         >
           <ul className="flex flex-col">
             {NAV_LINKS.map((l) => (
