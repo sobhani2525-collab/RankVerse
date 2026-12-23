@@ -1,100 +1,55 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import SearchBox from "@/components/SearchBox";
-import { getMovieBySlug, getRankingsPage } from "@/lib/api";
-import { DETAIL_PATH_BY_TYPE } from "@/lib/entity-routes";
-import HomeSimilarCard from "./HomeSimilarCard";
-import TonightChoices from "./TonightChoices";
+"use client";
 
-const shortcuts = [
-  ["زیر ۹۰ دقیقه", "/rankings?runtime_under=90"],
-  ["ژانر خانوادگی", "/rankings?genre=family"],
-  ["فیلم‌های معمایی", "/rankings?genre=mystery"],
-  ["سریال‌ها", "/rankings?type=tv_series"],
-] as const;
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import SearchBox from "@/components/SearchBox";
+import { similarRankingsHref } from "@/lib/similar-rankings";
+import { displayTitle } from "@/lib/title";
+import TonightFinder, { type TonightSnapshot } from "./TonightFinder";
 
 export default function HomeDiscovery() {
+  const [mode, setMode] = useState<"search" | "similar" | "tonight">("search");
+  const [initial, setInitial] = useState<TonightSnapshot>();
+  useEffect(() => {
+    const saved = history.state?.tonight;
+    if (!saved?.pool?.picks) return;
+    setInitial(saved);
+    setMode("tonight");
+    history.replaceState({ ...history.state, tonight: null }, "");
+  }, []);
+  const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const similar = mode === "similar";
+  const tonight = mode === "tonight";
+
   return (
     <div className="relative z-30 bg-[#0b0d1c]">
       <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-8">
-        <section aria-labelledby="home-discovery-title" className="relative isolate grid gap-5 rounded-3xl border border-violet-light/25 bg-[#101329] px-3 py-4 sm:gap-6 sm:p-7 lg:gap-7 lg:p-9">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-left-top bg-no-repeat bg-[length:100%_100%,auto_98%] bg-[image:linear-gradient(110deg,rgba(16,19,41,0.18),rgba(16,19,41,0.84)_70%),url('/cinema-galaxy.png')] max-sm:blur-[4px] max-sm:[clip-path:inset(0_round_1.5rem)] lg:bg-[length:100%_100%,98%_auto]" />
-          <div className="relative z-10 min-w-0">
+        <section aria-labelledby="home-discovery-title" className="relative isolate rounded-3xl border border-violet-light/25 bg-[#101329] px-3 py-5 sm:p-8 lg:p-10">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-full max-h-[21rem] rounded-3xl bg-left bg-no-repeat bg-[length:100%_100%,auto_100%] bg-[image:linear-gradient(90deg,rgba(16,19,41,0.55),#101329_95%),url('/cinema-galaxy.png')] sm:bg-[image:linear-gradient(90deg,transparent,#101329_65%),url('/cinema-galaxy.png')] lg:bg-[length:100%_100%,85%_auto]" />
+          <div className="relative z-10 sm:w-2/3 lg:w-[56%]">
             <h1 id="home-discovery-title" className="text-balance font-display text-2xl leading-tight text-ink sm:text-4xl">فیلم بعدی‌ات را همین‌جا پیدا کن</h1>
-            <p className="mt-2 text-sm leading-relaxed text-ink-dim sm:text-base">جستجو در میان هزاران فیلم و سریال، یا شروع از پیشنهادهای ویژه.</p>
-            <div className="mt-5 flex flex-col gap-2 sm:max-w-2xl sm:flex-row">
-              <SearchBox scope="screen" className="min-w-0 sm:flex-[1_1_14rem]" />
-              <Link href="#tonight" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-gradient-to-l from-violet-light to-teal px-4 text-sm font-extrabold text-bg hover:brightness-110 focus-visible:outline-gold">
+            <SearchBox scope="screen" className="mt-6 w-full rounded-lg ring-1 ring-violet-light/40"
+              inputRef={input}
+              placeholder={similar ? "اسم فیلم یا سریالی که دوست داشتی رو بنویس" : undefined}
+              onSelect={similar ? (item) => router.push(similarRankingsHref({ id: item.id, title: displayTitle(item) })) : undefined}
+            />
+            <div className="mt-4 flex flex-col gap-2 text-sm font-bold sm:flex-row sm:flex-wrap">
+              <button aria-expanded={tonight} onClick={() => { setInitial(undefined); setMode(tonight ? "search" : "tonight"); }}
+                className="min-h-11 rounded-xl bg-gradient-to-l from-violet-light to-teal px-5 text-bg hover:brightness-110">
                 امشب چی ببینم؟
-              </Link>
+              </button>
+              <button aria-pressed={similar} onClick={() => {
+                setMode(similar ? "search" : "similar");
+                input.current?.focus();
+              }} className="min-h-11 rounded-xl border border-violet-light/40 bg-bg/70 px-4 text-ink hover:border-teal">
+                {similar ? "بازگشت به جست‌وجوی عادی" : "شبیه فیلمی که دوست داشتم"}
+              </button>
             </div>
-            <nav aria-label="انتخاب سریع" className="mt-3 flex flex-wrap gap-2">
-              {shortcuts.map(([label, href]) => (
-                <Link key={href} href={href} className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface2/70 px-3 text-sm text-ink-dim transition hover:border-violet-light/50 hover:text-ink focus-visible:outline-gold">
-                  {label}
-                </Link>
-              ))}
-            </nav>
-            <Suspense fallback={null}>
-              <SimilarFilmExamples />
-            </Suspense>
           </div>
-          <div id="tonight" className="min-w-0 scroll-mt-24 border-t border-violet-light/25 pt-3 sm:rounded-2xl sm:border sm:bg-[#0c1022]/50 sm:p-5 sm:backdrop-blur-sm">
-            <h2 className="flex items-center gap-2 font-display text-2xl leading-tight text-ink">
-              <span aria-hidden="true" className="shrink-0 text-xl leading-none">✨</span>
-              پیشنهاد برای امشب
-            </h2>
-            <Suspense fallback={<p className="mt-2 text-sm text-muted" role="status">در حال دریافت پیشنهادها…</p>}>
-              <TonightRecommendations />
-            </Suspense>
-          </div>
+          {tonight && <TonightFinder initial={initial} />}
         </section>
       </div>
     </div>
   );
-}
-
-async function SimilarFilmExamples() {
-  const examples = [
-    { slug: "prisoners-2013", title: "زندانیان", description: "فیلم‌هایی با معمای جنایی و فضای پرتنش پیدا کن." },
-    { slug: "se7en-1995", title: "هفت", description: "معماهای جنایی تاریک با سرنخ‌هایی که کم‌کم کنار هم می‌نشینند." },
-    { slug: "zodiac-2007", title: "زودیاک", description: "فیلم‌هایی دربارهٔ پرونده‌های جنایی و جست‌وجوی سرنخ‌ها." },
-  ];
-  const results = await Promise.allSettled(examples.map(async ({ slug, title, description }) => {
-    const film = await getMovieBySlug(slug);
-    return {
-      id: film.id,
-      title,
-      description,
-      poster: film.poster_path ? `https://image.tmdb.org/t/p/w185${film.poster_path}` : film.media?.image_url ?? null,
-    };
-  }));
-  const films = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
-  return <HomeSimilarCard films={films} />;
-}
-
-async function TonightRecommendations() {
-  const themes = [
-    { label: "برای تماشای جمعی", reason: "فیلمی از ژانر خانوادگی.", filters: { genre: "family" }, type: "movie", role: "general" },
-    { label: "برای وقت کم", reason: "زمان تماشای این فیلم کمتر از ۹۰ دقیقه است.", filters: { runtime_under: 90 }, type: "movie", role: "short" },
-    { label: "برای کشف یک سریال", reason: "انتخابی از رتبه‌بندی سریال‌ها برای شروع یک داستان تازه.", filters: {}, type: "tv_series", role: "discovery" },
-  ] as const;
-  const groups = await Promise.all(themes.map(async ({ label, reason, filters, type, role }) => {
-    const movies = await getRankingsPage(type, { ...filters, page_size: 24 })
-      .then((page) => page.items, () => []);
-    return movies.map((movie) => ({
-      id: movie.id,
-      title: movie.title,
-      title_fa: movie.title_fa,
-      href: `${DETAIL_PATH_BY_TYPE[type]}/${movie.slug}`,
-      type,
-      role,
-      poster: movie.poster_path ? `https://image.tmdb.org/t/p/w185${movie.poster_path}` : movie.media?.image_url,
-      year: movie.year,
-      runtime: movie.runtime,
-      label,
-      reason,
-    }));
-  }));
-  return <TonightChoices fallback={[]} groups={groups} />;
 }

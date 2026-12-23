@@ -24,8 +24,10 @@ const ROUTE_BY_TYPE: Record<string, string> = {
   track: "/track",
 };
 
-export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelect }: {
+export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelect, inputRef, placeholder }: {
   className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
+  placeholder?: string;
   scope?: "screen" | "galaxy";
   onSelect?: (result: SearchResult) => void;
 }) {
@@ -103,6 +105,7 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
         <label htmlFor={inputId} className="mb-2 block text-sm font-semibold text-[#c4c8e6]">جست‌وجو در کهکشان</label>
       )}
       <input
+        ref={inputRef}
         id={inputId}
         type="search"
         // Form-autofill extensions inject attributes (fdprocessedid) before hydration.
@@ -128,10 +131,10 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
         }}
         onFocus={() => query.trim() && setOpen(true)}
         aria-label={scope === "galaxy" ? "جست‌وجو در کهکشان سینماگزین" : scope ? "جست‌وجوی فیلم و سریال" : "جست‌وجو در سینماگزین"}
-        placeholder={scope === "galaxy" ? "نام فیلم، سریال یا هنرمند" : scope ? "نام فارسی یا انگلیسی فیلم و سریال" : "جست‌وجو در سینماگزین"}
+        placeholder={placeholder ?? (scope === "galaxy" ? "نام فیلم، سریال یا هنرمند" : scope ? "نام فارسی یا انگلیسی فیلم و سریال" : "جست‌وجو در سینماگزین")}
         maxLength={150}
         autoComplete="off"
-        className={`w-full rounded-lg border border-border bg-bg px-3 py-2.5 text-ink placeholder:text-muted focus:border-gold focus:outline-none ${scope ? "min-h-12 text-base" : "text-sm"}`}
+        className={`w-full rounded-lg border border-border bg-bg px-3 py-2.5 text-ink placeholder:text-muted focus:border-gold focus:outline-none ${scope ? "min-h-12 text-base max-sm:placeholder:text-xs" : "text-sm"}`}
       />
 
       {open && (

@@ -52,6 +52,8 @@ export interface MovieListItem {
   poster_path: string | null;
   year: number | null;
   runtime?: number | null;
+  episode_runtime?: number | null;
+  imdb_rating?: number | null;
   computed_score: number | null;
   total_votes: number;
   media: MediaInfo;
@@ -93,7 +95,7 @@ export interface Award {
   for_slug?: string | null;
 }
 
-export interface MovieDetail extends MovieListItem, ImdbInfo {
+export interface MovieDetail extends Omit<MovieListItem, "imdb_rating">, ImdbInfo {
   id:string;
   overview: string | null;
   runtime: number | null;
@@ -108,7 +110,7 @@ export interface MovieDetail extends MovieListItem, ImdbInfo {
   awards?: Award[];
 }
 
-export interface TvSeriesDetail extends MovieListItem, ImdbInfo {
+export interface TvSeriesDetail extends Omit<MovieListItem, "imdb_rating">, ImdbInfo {
   overview: string | null;
   number_of_seasons: number | null;
   number_of_episodes: number | null;

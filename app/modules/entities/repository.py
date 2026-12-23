@@ -127,6 +127,7 @@ class EntityRepository:
         origin: str = "all",
         exclude_genre_slugs: tuple[str, ...] = (),
         runtime_under: int | None = None,
+        imdb_min: float | None = None,
     ) -> tuple[list[Entity], int]:
         stmt = select(Entity).where(Entity.entity_type == entity_type)
 
@@ -162,8 +163,11 @@ class EntityRepository:
             stmt = stmt.where(Entity.attributes["year"].as_integer() >= year_from)
         if year_to:
             stmt = stmt.where(Entity.attributes["year"].as_integer() <= year_to)
+        if imdb_min is not None:
+            stmt = stmt.where(Entity.attributes["imdb_rating"].as_float() >= imdb_min)
         if runtime_under is not None:
-            stored_runtime = Entity.attributes["runtime"].as_string()
+            key = "episode_runtime" if entity_type == "tv_series" else "runtime"
+            stored_runtime = Entity.attributes[key].as_string()
             runtime = case((stored_runtime.bool_op("~")("^[0-9]{1,4}$"), cast(stored_runtime, Integer)))
             stmt = stmt.where(runtime > 0, runtime < runtime_under)
 

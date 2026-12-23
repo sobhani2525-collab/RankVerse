@@ -5,8 +5,8 @@ import Image from "next/image";
 import { createContext, useContext, useEffect, useState } from "react";
 import CardTitle from "@/components/entities/card-title";
 import WatchLaterButton from "@/components/entities/watch-later-button";
-import { getRankingsPage, getRelatedEntities, getWatchedEntityIds, toggleWatched } from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
+import { getRankingsPage, getRelatedEntities } from "@/lib/api";
+import { useTonightWatched } from "./useTonightWatched";
 import { detailPathFor } from "@/lib/entity-routes";
 import { trackDiscovery } from "@/lib/discovery-analytics";
 import { toFaDigits } from "@/lib/format-number";
@@ -24,9 +24,7 @@ const PAGE_SIZE = 12;
 const TYPES = [["", "همه"], ["movie", "فیلم"], ["tv_series", "سریال"]] as const;
 const MOODS = [["", "همه"], ["comedy", "خنده‌دار"], ["action", "پرهیجان"], ["mystery", "معمایی"], ["family", "خانوادگی"], ["romance", "عاشقانه"], ["animation", "انیمیشن"]] as const;
 type ScreenType = (typeof TYPES)[number][0];
-const WATCHED_KEY = "cinemagozin:tonight-watched";
 const DISMISSED_KEY = "cinemagozin:tonight-dismissed";
-const UNDO_MS = 10_000;
 const actionClass = "min-h-11 px-2 text-sm font-bold text-teal hover:underline disabled:opacity-50";
 const choiceGridClass = "mt-3 grid gap-3 md:grid-cols-3";
 const choiceFrameClass = "flex min-w-0 flex-col rounded-2xl border border-violet-light/20 bg-gradient-to-bl from-[#25213d] to-[#14182c] p-3";
@@ -88,24 +86,8 @@ export default function TonightChoices({ fallback, groups }: { fallback: Choice[
   const [type, setType] = useState<ScreenType>("");
   const [genre, setGenre] = useState("");
   const [similar, setSimilar] = useState<Choice | null>(null);
-  const { user, getToken, token } = useAuth();
-  const [guestWatched, setGuestWatched] = useState<string[]>([]);
-  const [accountWatched, setAccountWatched] = useState<{ userId: string; ids: string[] }>();
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [undo, setUndo] = useState<{ choice: Choice; userId: string | undefined } | null>(null);
+  const { watched, busy, feedback, undo, userId, changeWatched } = useTonightWatched();
   const [dismissed, setDismissed] = useState<string[]>([]);
-  const userId = user?.id;
-  const savedIds = accountWatched?.userId === userId ? accountWatched?.ids : undefined;
-  const watched = new Set(userId ? savedIds : guestWatched);
-
-  useEffect(() => {
-    try {
-      const stored: unknown = JSON.parse(localStorage.getItem(WATCHED_KEY) ?? "[]");
-      if (Array.isArray(stored)) setGuestWatched(stored.filter((id): id is string => typeof id === "string"));
-    } catch {}
-  }, []);
-
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     function refreshDismissed() {
@@ -122,12 +104,6 @@ export default function TonightChoices({ fallback, groups }: { fallback: Choice[
     return () => clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [undo]);
-
   function dismiss(choice: Choice) {
     const ids = [...dismissed, choice.id];
     setDismissed(ids);
@@ -136,53 +112,6 @@ export default function TonightChoices({ fallback, groups }: { fallback: Choice[
     } catch {}
   }
 
-  useEffect(() => {
-    if (!token || !userId) return;
-    let active = true;
-    getWatchedEntityIds(token).then((ids) => {
-      if (active) setAccountWatched((previous) => ({
-        userId,
-        ids: [...new Set([...ids, ...(previous?.userId === userId ? previous.ids : [])])],
-      }));
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [token, userId]);
-
-  async function changeWatched(choice: Choice, next: boolean) {
-    if (busy || (next && watched.has(choice.id))) return;
-    setFeedback("");
-    setUndo(null);
-    function confirm(changed: boolean) {
-      if (next && changed) setUndo({ choice, userId });
-      setFeedback(next
-        ? userId ? `«${displayTitle(choice)}» در سابقهٔ تماشا ثبت شد.` : `«${displayTitle(choice)}» از پیشنهادها کنار گذاشته شد.`
-        : `علامت تماشای «${displayTitle(choice)}» برداشته شد.`);
-    }
-    if (!userId) {
-      const ids = next ? [...guestWatched, choice.id] : guestWatched.filter((id) => id !== choice.id);
-      setGuestWatched(ids);
-      try { localStorage.setItem(WATCHED_KEY, JSON.stringify(ids)); } catch {}
-      confirm(true);
-      return;
-    }
-    setBusy(true);
-    try {
-      const authToken = getToken();
-      if (!authToken) throw new Error("Missing session");
-      const ids = await getWatchedEntityIds(authToken);
-      const changed = ids.includes(choice.id) !== next;
-      if (changed && (await toggleWatched(authToken, choice.id)).watched !== next) {
-        throw new Error("Watched mark was not saved");
-      }
-      setAccountWatched({ userId, ids: next ? [...new Set([...ids, choice.id])] : ids.filter((id) => id !== choice.id) });
-      confirm(changed);
-    } catch {
-      if (!next) setUndo({ choice, userId });
-      setFeedback(next ? "ثبت تماشا ممکن نشد. دوباره تلاش کن." : "بازگردانی ممکن نشد. دوباره تلاش کن.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <TonightActions.Provider value={{ watched, dismissed: new Set(dismissed), busy, markWatched: (choice) => changeWatched(choice, true), dismiss, showSimilar: setSimilar }}>

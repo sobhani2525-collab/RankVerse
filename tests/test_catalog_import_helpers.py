@@ -199,3 +199,8 @@ def test_load_genres_keeps_only_imdb_only_genres_of_wanted_titles(tmp_path):
         f.write("\n".join(rows) + "\n")
 
     assert load_genres(path, {"tt0108052", "tt0137523", "tt0903747"}) == {"tt0108052": {"Biography"}}
+
+def test_tv_episode_budget_uses_longest_known_length():
+    for lengths, expected in [([22, 45, 0, None], 45), ([], None), ([False, -1, "30"], None)]:
+        attrs = normalize_tv_series({**RAW_TV, "episode_run_time": lengths})["attributes"]
+        assert attrs["episode_runtime"] == expected

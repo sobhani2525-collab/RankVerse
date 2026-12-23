@@ -352,7 +352,7 @@ def normalize_tv_series(
     -- see select_tv_directors for how directors are picked. Mirrors
     normalize_movie's shape -- same entity attribute conventions (poster/
     media/external_rating/etc), reading the TV-specific fields TMDb uses
-    instead (name/first_air_date instead of title/release_date, no runtime,
+    instead (name/first_air_date instead of title/release_date, episode lengths,
     plus season/episode/status metadata and created_by/networks which movies
     don't have).
 
@@ -382,6 +382,11 @@ def normalize_tv_series(
         # TMDb vote_average is already 0-10, matches our internal scale
         "external_rating": raw.get("vote_average"),
         "external_vote_count": raw.get("vote_count"),
+        # Use the longest reported regular episode length for time budgets.
+        "episode_runtime": max(
+            (n for n in (raw.get("episode_run_time") or []) if type(n) is int and n > 0),
+            default=None,
+        ),
         "number_of_seasons": raw.get("number_of_seasons"),
         "number_of_episodes": raw.get("number_of_episodes"),
         "status": raw.get("status"),

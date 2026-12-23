@@ -48,7 +48,10 @@ def _extract_media(attributes: dict) -> MediaInfo:
 
 def _movie_list_item(entity) -> MovieListItem:
     runtime = entity.attributes.get("runtime")
+    episode_runtime = entity.attributes.get("episode_runtime")
     return MovieListItem(
+        episode_runtime=episode_runtime if type(episode_runtime) is int else None,
+        imdb_rating=entity.attributes.get("imdb_rating"),
         id=entity.id,
         slug=entity.slug,
         title=entity.title,
@@ -104,10 +107,11 @@ class EntityService:
         origin: str = "all",
         exclude_genre_slugs: tuple[str, ...] = (),
         runtime_under: int | None = None,
+        imdb_min: float | None = None,
     ) -> tuple[list[MovieListItem], int]:
         entities, total = await self.repo.list_movies(
             page, page_size, genre_slug, year_from, year_to, sort_by, entity_type, origin, exclude_genre_slugs,
-            runtime_under=runtime_under,
+            runtime_under=runtime_under, imdb_min=imdb_min,
         )
         return [_movie_list_item(e) for e in entities], total
 
@@ -148,11 +152,16 @@ class EntityService:
         year_to: int | None = None,
         sort_by: str = "score",
         origin: str = "all",
+        runtime_under: int | None = None,
+        imdb_min: float | None = None,
     ) -> tuple[list[MovieListItem], int]:
         """Mirrors list_movies for entity_type='tv_series' -- MovieListItem's
         fields (title/poster/year/score/votes/media) are generic enough to
         reuse as-is rather than duplicating the shape under a new name."""
-        return await self.list_movies(page, page_size, genre_slug, year_from, year_to, sort_by, "tv_series", origin)
+        return await self.list_movies(
+            page, page_size, genre_slug, year_from, year_to, sort_by, "tv_series", origin,
+            runtime_under=runtime_under, imdb_min=imdb_min,
+        )
 
     async def get_movie_entity(self, slug: str):
         entity = await self.repo.get_by_slug(slug, entity_type="movie")
