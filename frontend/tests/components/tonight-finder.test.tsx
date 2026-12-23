@@ -36,7 +36,7 @@ it("keeps compatible limits across edits, and ignores a late first response", as
   click("فیلم");
   click("سریال");
   await screen.findByText(/چیزی پیدا نشد/);
-  expect(rankings).toHaveBeenLastCalledWith("tv_series", { genre: undefined, runtime_under: 90, page_size: 12 }, { fresh: true });
+  expect(rankings).toHaveBeenLastCalledWith("tv_series", { mood: undefined, runtime_under: 90, page_size: 12 }, { fresh: true });
   await act(async () => finish({ items: [{ ...movie, runtime: 80 }] }));
   expect(screen.queryByRole("article")).toBeNull();
 });
@@ -61,7 +61,7 @@ it("changes or clears origin without losing genre, type or time", async () => {
   click("فیلم");
   click("ایرانی");
   click("زیر دو ساعت");
-  const filters = { genre: "mystery", runtime_under: 120, page_size: 12 };
+  const filters = { mood: "mystery", runtime_under: 120, page_size: 12 };
   for (const [label, origin] of [["ایرانی", "persian"], ["خارجی", "foreign"]] as const) {
     await screen.findByText(/چیزی پیدا نشد/);
     expect(rankings).toHaveBeenLastCalledWith("movie", { ...filters, origin }, { fresh: true });
@@ -94,7 +94,7 @@ it("appends three at a time, retries without losing cards and skips duplicates a
   await screen.findByText("Movie 13");
   expect(screen.getAllByRole("article")).toHaveLength(14);
   expect(screen.queryByText("پیشنهادهای بیشتر")).toBeNull();
-  expect(rankings).toHaveBeenLastCalledWith("movie", expect.objectContaining({ page: 2, genre: "comedy" }), { fresh: true });
+  expect(rankings).toHaveBeenLastCalledWith("movie", expect.objectContaining({ page: 2, mood: "comedy" }), { fresh: true });
 });
 
 it("filters by release period only on results and resets pagination without losing preferences", async () => {
@@ -123,7 +123,7 @@ it("filters by release period only on results and resets pagination without losi
     await screen.findByText("پیشنهادهای بیشتر");
     expect(screen.getAllByRole("article")).toHaveLength(3);
     expect(rankings).toHaveBeenLastCalledWith("movie", {
-      page_size: 12, genre: "comedy", origin: "persian", runtime_under: 90, ...range,
+      page_size: 12, mood: "comedy", origin: "persian", runtime_under: 90, ...range,
     }, { fresh: true });
   }
 });
@@ -223,7 +223,7 @@ it("removes just the requested restriction from an empty search", async () => {
   click("بدون محدودیت زمان پیشنهاد بده");
   await screen.findByText(/چیزی پیدا نشد/);
   expect(rankings).toHaveBeenLastCalledWith("movie", {
-    genre: "comedy", origin: "persian", page_size: 12, imdb_min: 8, runtime_under: undefined,
+    mood: "comedy", origin: "persian", page_size: 12, imdb_min: 8, runtime_under: undefined,
   }, { fresh: true });
   click("حذف حداقل امتیاز IMDb");
   await screen.findByText(/چیزی پیدا نشد/);
@@ -247,4 +247,22 @@ it("varies the selection while keeping the full pool and favoring a less-voted t
   } finally {
     random.mockRestore();
   }
+});
+
+it("requests a mood and describes The Frog by its matching crime genre", async () => {
+  rankings.mockResolvedValue({ items: [{
+    ...movie, title: "The Frog", slug: "the-frog-2020", entity_type: "tv_series",
+    matched_genre: "crime", imdb_rating: 8.1,
+  }], total: 1 });
+  render(<TonightFinder />);
+  click("معمایی و درگیرکننده");
+  click("سریال");
+  click("ایرانی");
+  click("همین الان پیشنهاد بده");
+  fireEvent.change(screen.getByRole("combobox", { name: /IMDb/ }), { target: { value: "6" } });
+  await screen.findByText("The Frog");
+  expect(screen.getByRole("article")).toHaveTextContent("سریال جنایی");
+  expect(rankings).toHaveBeenLastCalledWith("tv_series", {
+    mood: "mystery", origin: "persian", imdb_min: 6, page_size: 12, runtime_under: undefined,
+  }, { fresh: true });
 });

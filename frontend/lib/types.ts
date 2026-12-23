@@ -53,6 +53,8 @@ export interface MovieListItem {
   year: number | null;
   runtime?: number | null;
   episode_runtime?: number | null;
+  matched_genre?: string | null;
+  mood_score?: number | null;
   imdb_rating?: number | null;
   computed_score: number | null;
   total_votes: number;

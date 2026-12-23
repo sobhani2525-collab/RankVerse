@@ -5,6 +5,7 @@ import { useFavorites } from "@/contexts/FavoritesContext";
 import { displayTitle } from "@/lib/title";
 import { toFaDigits } from "@/lib/format-number";
 import { entityHref } from "@/lib/list-constellation";
+import WatchLaterButton from "@/components/entities/watch-later-button";
 import CardTitle from "@/components/entities/card-title";
 
 const FAVORITABLE_ENTITY_TYPES = new Set(["movie", "tv_series"]);
@@ -34,7 +35,7 @@ export interface PosterCardEntity {
  * teal for a shared genre). Fixed 168px wide on mobile for a
  * horizontal-scroll row, fills its grid cell from sm: up.
  *
- * The top-left button is either the heart (favorite toggle, the default)
+ * The top-left button is either the favorite or watch-later toggle,
  * or, when `onRemove` is given, an X for pulling the item out of whatever
  * list is rendering it (watch-later) -- the two are mutually exclusive so
  * the card never shows two overlapping buttons.
@@ -45,6 +46,7 @@ export default function PosterCard({
   onRemove,
   fluid = false,
   rank,
+  posterAction = "favorite",
 }: {
   entity: PosterCardEntity;
   why?: PosterCardWhyChip[];
@@ -53,11 +55,12 @@ export default function PosterCard({
   fluid?: boolean;
   // Optional rank badge (top-right of the poster).
   rank?: number;
+  posterAction?: "favorite" | "watchLater";
 }) {
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorited = isFavorite(entity.id);
   const showRemove = onRemove != null;
-  const showFavorite = !showRemove && FAVORITABLE_ENTITY_TYPES.has(entity.entity_type);
+  const showAction = !showRemove && FAVORITABLE_ENTITY_TYPES.has(entity.entity_type);
   const href = entityHref(entity.entity_type, entity.slug) ?? `/${entity.entity_type}/${entity.slug}`;
   const posterUrl = entity.poster_path ? `https://image.tmdb.org/t/p/w342${entity.poster_path}` : (entity.media?.image_url ?? null);
   const title = displayTitle(entity);
@@ -112,7 +115,13 @@ export default function PosterCard({
           </button>
         )}
 
-        {showFavorite && (
+        {showAction && posterAction === "watchLater" && (
+          <div className="absolute left-2 top-2 [&>button]:rounded-full [&>button]:bg-bg/80 [&>button]:backdrop-blur-sm">
+            <WatchLaterButton entityId={entity.id} variant="icon" inactiveLabel="بعداً می‌بینم" />
+          </div>
+        )}
+
+        {showAction && posterAction === "favorite" && (
           <button
             type="button"
             aria-label={favorited ? "حذف از علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها"}

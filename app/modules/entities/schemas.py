@@ -54,6 +54,8 @@ class MovieListItem(BaseModel):
     year: int | None = None
     runtime: int | None = None
     episode_runtime: int | None = None
+    matched_genre: str | None = None
+    mood_score: float | None = None
     imdb_rating: float | None = None
     computed_score: float | None = None
     total_votes: int = 0

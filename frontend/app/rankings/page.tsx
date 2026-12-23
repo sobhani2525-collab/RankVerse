@@ -138,7 +138,7 @@ export default async function RankingsPageRoute({
     <main className="mx-auto max-w-7xl px-6 py-14">
       <NavTransitionProvider>
       <p className="kicker text-teal/80">The universe, ranked</p>
-      <h1 className="font-display mt-3 text-3xl text-ink sm:text-4xl">{similar ? "آثار مشابه" : runtimeUnder ? `${type === "movie" ? "فیلم‌های" : "سریال‌ها با قسمت‌های"} زیر ${toFaDigits(runtimeUnder)} دقیقه` : "رتبه‌بندی کامل"}</h1>
+      <h1 className="font-display mt-3 text-3xl text-ink sm:text-4xl">{similar ? "آثار مشابه" : runtimeUnder ? `${type === "movie" ? "فیلم‌های" : "سریال‌ها با مدت معمول هر قسمت"} زیر ${toFaDigits(runtimeUnder)} دقیقه` : "رتبه‌بندی کامل"}</h1>
       {!similar && runtimeUnder && (
         <TransitionLink href={buildHref(type, 1, { ...filters, runtimeUnder: undefined })} className="mt-2 inline-flex min-h-11 items-center text-sm text-gold">
           برداشتن فیلتر مدت
@@ -213,7 +213,7 @@ export default async function RankingsPageRoute({
               ],
             },
             {
-              label: type === "movie" ? "مدت فیلم:" : "مدت هر قسمت:",
+              label: type === "movie" ? "مدت فیلم:" : "مدت معمول هر قسمت:",
               en: "RUNTIME",
               value: String(runtimeUnder ?? ""),
               options: [
@@ -275,7 +275,7 @@ export default async function RankingsPageRoute({
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-6">
             {result.items.map((item) => (
               <div key={item.id} className="flex min-w-0 flex-col gap-2">
-                <PosterCard entity={item} fluid />
+                <PosterCard entity={item} fluid posterAction="watchLater" />
                 <AddToListMenu entity={item} compact />
               </div>
             ))}

@@ -23,6 +23,7 @@ const GENRE_LABELS: Record<string, string> = {
   music: "موسیقی",
   mystery: "معمایی",
   romance: "عاشقانه",
+  "romantic-comedy": "کمدی عاشقانه",
   "science-fiction": "علمی-تخیلی",
   "sci-fi": "علمی-تخیلی",
   "tv-movie": "فیلم تلویزیونی",

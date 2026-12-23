@@ -2,13 +2,73 @@ import uuid
 
 from app.config import settings
 from app.core.cache import cached
-from sqlalchemy import Integer, and_, bindparam, case, cast, delete, false, func, or_, select, update
+from sqlalchemy import Integer, and_, bindparam, case, cast, delete, false, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import aliased, contains_eager, joinedload, load_only, selectinload
+from sqlalchemy.orm import aliased, contains_eager, joinedload, load_only, selectinload, with_expression
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.entities.models import Entity, EntityComment, PersonStats, RelationshipEdge, EntityRanking
 from app.modules.users.models import User
+
+
+# Ordered by relevance. Romantic comedies also carry the comedy tag.
+MOOD_GENRES = {
+    "mystery": ("mystery", "crime", "thriller"),
+    "action": ("action", "adventure", "thriller"),
+    "family": ("family", "romance", "comedy"),
+    "comedy": ("comedy", "romantic-comedy"),
+}
+# Genre tags approximate tone. Apply exclusions only to mood searches.
+MOOD_EXCLUSIONS = {
+    "family": ("horror", "thriller", "crime", "war", "action", "mystery"),
+    "comedy": ("horror", "thriller", "war"),
+}
+
+
+def mood_step(mood: str) -> float:
+    # Top crime dramas otherwise crowd out actual mysteries.
+    return 0.75 if mood == "mystery" else 0.35
+
+
+# High-specificity phrases only. Synopsis matches rank after explicit genres.
+MOOD_PHRASES = {
+    "mystery": ("solve the mystery", "unravel the mystery", "murder investigation", "حل معمای", "کشف راز قتل"),
+    "family": ("heartwarming", "feel-good", "داستانی دلنشین", "داستانی گرم و صمیمی"),
+    "comedy": ("sitcom", "hilarious", "laugh-out-loud", "موقعیت‌های خنده‌دار", "کمدی موقعیت"),
+    "action": ("high-speed chase", "non-stop action", "action-packed", "تعقیب و گریز نفس‌گیر", "پر از اکشن"),
+}
+
+
+def _mood_matches(mood: str, entity_type: str):
+    genres = MOOD_GENRES[mood]
+    priority = case({slug: i for i, slug in enumerate(genres)}, value=Entity.slug)
+    matches = (
+        select(RelationshipEdge.from_entity_id.label("title_id"), func.min(priority).label("priority"))
+        .join(Entity, Entity.id == RelationshipEdge.to_entity_id)
+        .where(RelationshipEdge.relation_type == "has_genre", Entity.slug.in_(genres))
+        .group_by(RelationshipEdge.from_entity_id)
+    )
+    overview = func.lower(
+        func.coalesce(Entity.attributes["overview_en"].as_string(), "") + " "
+        + func.coalesce(Entity.attributes["overview"].as_string(), "")
+    )
+    synopsis = select(Entity.id.label("title_id"), literal(len(genres)).label("priority")).where(
+        Entity.entity_type == entity_type,
+        or_(*(overview.contains(phrase) for phrase in MOOD_PHRASES[mood])),
+    )
+    candidates = matches.union_all(synopsis).subquery()
+    matches = select(
+        candidates.c.title_id, func.min(candidates.c.priority).label("priority")
+    ).group_by(candidates.c.title_id)
+    excluded_genres = MOOD_EXCLUSIONS.get(mood)
+    if excluded_genres:
+        excluded = (
+            select(RelationshipEdge.from_entity_id)
+            .join(Entity, Entity.id == RelationshipEdge.to_entity_id)
+            .where(RelationshipEdge.relation_type == "has_genre", Entity.slug.in_(excluded_genres))
+        )
+        matches = matches.where(candidates.c.title_id.not_in(excluded))
+    return matches.subquery()
 
 
 # Columns the list/card responses read from an Entity (attributes carries
@@ -132,16 +192,17 @@ class EntityRepository:
     ) -> tuple[list[Entity], int]:
         stmt = select(Entity).where(Entity.entity_type == entity_type)
 
-        # Mood uses the same genre mapping as Tonight. Require both when distinct.
-        for slug in dict.fromkeys((genre_slug, mood)):
-            if not slug:
-                continue
+        # One row per work, even if several of its genres fit the mood.
+        matches = _mood_matches(mood, entity_type) if mood else None
+        if matches is not None:
+            stmt = stmt.join(matches, matches.c.title_id == Entity.id)
+        if genre_slug:
             genre_subq = (
                 select(RelationshipEdge.from_entity_id)
                 .join(Entity, Entity.id == RelationshipEdge.to_entity_id)
                 .where(
                     RelationshipEdge.relation_type == "has_genre",
-                    Entity.slug == slug,
+                    Entity.slug == genre_slug,
                 )
             )
             stmt = stmt.where(Entity.id.in_(genre_subq))
@@ -181,8 +242,14 @@ class EntityRepository:
             .options(contains_eager(Entity.ranking))
             .add_columns(count_stmt.scalar_subquery().label("total"))
         )
+        score = EntityRanking.computed_score
+        if matches is not None and mood:
+            page_stmt = page_stmt.options(
+                with_expression(Entity.mood_priority, matches.c.priority)
+            ).execution_options(populate_existing=True)
+            score = score - matches.c.priority * mood_step(mood)
         if sort_by == "score":
-            page_stmt = page_stmt.order_by(EntityRanking.computed_score.desc().nulls_last())
+            page_stmt = page_stmt.order_by(score.desc().nulls_last(), Entity.id)
         elif sort_by == "newest":
             page_stmt = page_stmt.order_by(Entity.created_at.desc())
         elif sort_by == "votes":

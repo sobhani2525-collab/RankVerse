@@ -6,7 +6,7 @@ from app.config import settings
 from app.core.cache import cached
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.modules.entities.awards import awards_for
-from app.modules.entities.repository import EntityRepository
+from app.modules.entities.repository import EntityRepository, MOOD_GENRES, mood_step
 from app.modules.watch.service import public_links_for
 from app.modules.entities.schemas import (
     AlbumSummary,
@@ -46,7 +46,9 @@ def _extract_media(attributes: dict) -> MediaInfo:
     )
 
 
-def _movie_list_item(entity) -> MovieListItem:
+def _movie_list_item(entity, mood: str | None = None) -> MovieListItem:
+    priority = entity.mood_priority if mood else None
+    score = entity.ranking.computed_score if entity.ranking else None
     runtime = entity.attributes.get("runtime")
     episode_runtime = entity.attributes.get("episode_runtime")
     return MovieListItem(
@@ -60,7 +62,9 @@ def _movie_list_item(entity) -> MovieListItem:
         poster_path=entity.attributes.get("poster_path"),
         year=entity.attributes.get("year"),
         runtime=runtime if type(runtime) is int else None,
-        computed_score=entity.ranking.computed_score if entity.ranking else None,
+        computed_score=score,
+        matched_genre=MOOD_GENRES[mood][priority] if mood and priority is not None and priority < len(MOOD_GENRES[mood]) else None,
+        mood_score=score - priority * mood_step(mood) if mood and priority is not None and score is not None else None,
         total_votes=entity.ranking.total_votes if entity.ranking else 0,
         media=_extract_media(entity.attributes),
     )
@@ -114,7 +118,7 @@ class EntityService:
             page, page_size, genre_slug, year_from, year_to, sort_by, entity_type, origin, exclude_genre_slugs,
             runtime_under=runtime_under, imdb_min=imdb_min, mood=mood,
         )
-        return [_movie_list_item(e) for e in entities], total
+        return [_movie_list_item(e, mood) for e in entities], total
 
     async def list_people(
         self, page: int = 1, page_size: int = 24, role: str = "all", sort_by: str = "works", origin: str = "all"
@@ -285,6 +289,7 @@ class EntityService:
             imdb_id=entity.attributes.get("imdb_id"),
             imdb_rating=entity.attributes.get("imdb_rating"),
             imdb_votes=entity.attributes.get("imdb_votes"),
+            episode_runtime=entity.attributes.get("episode_runtime"),
             number_of_seasons=entity.attributes.get("number_of_seasons"),
             number_of_episodes=entity.attributes.get("number_of_episodes"),
             status=entity.attributes.get("status"),

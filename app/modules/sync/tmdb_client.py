@@ -98,6 +98,7 @@ class TMDbClient:
                 # external_ids for imdb_id -- unlike /movie/{id}, /tv/{id}
                 # has no top-level imdb_id field.
                 "append_to_response": "credits,aggregate_credits,external_ids,videos"
+                + (",season/1" if language == "en-US" else "")
                 + (",translations" if language == "en-US" else ""),
                 "language": language,
             },

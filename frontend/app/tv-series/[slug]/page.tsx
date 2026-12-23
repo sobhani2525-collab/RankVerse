@@ -170,6 +170,11 @@ export default async function TvSeriesDetailPage({ params }: { params: Promise<{
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
+            {tv.episode_runtime != null && tv.episode_runtime > 0 && (
+              <Chip tone={`${GLASS} text-ink`}>
+                هر قسمت حدود <span className="num">{toFaDigits(tv.episode_runtime)}</span> دقیقه
+              </Chip>
+            )}
             {tv.number_of_seasons != null && (
               <Chip tone={`${GLASS} text-ink`}>
                 <span className="num">{toFaDigits(tv.number_of_seasons)}</span> فصل

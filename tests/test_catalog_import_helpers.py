@@ -200,7 +200,43 @@ def test_load_genres_keeps_only_imdb_only_genres_of_wanted_titles(tmp_path):
 
     assert load_genres(path, {"tt0108052", "tt0137523", "tt0903747"}) == {"tt0108052": {"Biography"}}
 
-def test_tv_episode_budget_uses_longest_known_length():
-    for lengths, expected in [([22, 45, 0, None], 45), ([], None), ([False, -1, "30"], None)]:
+
+def test_tv_episode_budget_uses_typical_format():
+    for lengths, expected in [([22, 45, 0, None], 22), ([], None), ([False, -1, "30"], None)]:
         attrs = normalize_tv_series({**RAW_TV, "episode_run_time": lengths})["attributes"]
         assert attrs["episode_runtime"] == expected
+
+
+def test_tv_runtime_uses_regular_episode_median_and_survives_resync():
+    episodes = [
+        {"season_number": 1, "episode_number": i, "runtime": n}
+        for i, n in enumerate([22, 21, 22, 23, 45, None, 0], 1)
+    ]
+    episodes.append({"season_number": 0, "episode_number": 1, "runtime": 75})
+    raw = {**RAW_TV, "episode_run_time": [45], "season/1": {"episodes": episodes}}
+    attrs = normalize_tv_series(raw)["attributes"]
+    assert attrs["episode_runtime"] == 22
+    assert attrs["episode_runtime_samples"] == 5
+    old = {**attrs, "episode_runtime_source": "imdb_episodes", "episode_runtime_samples": 180, "imdb_id": "tt1"}
+    for minutes in (None, 45):
+        merged = _merge_preserved_attributes(old, {"episode_runtime": minutes, "imdb_id": "tt1"})
+        assert merged["episode_runtime"] == 22
+    assert _merge_preserved_attributes(old, {"episode_runtime": 30, "imdb_id": "tt2"})["episode_runtime"] == 30
+
+
+def test_episode_backfill_ignores_specials_and_invalid_series_totals(tmp_path):
+    from scripts.backfill_episode_runtime import read_imdb, resolve
+
+    episodes, basics = tmp_path / "episodes.gz", tmp_path / "basics.gz"
+    with gzip.open(episodes, "wt") as f, gzip.open(basics, "wt") as g:
+        g.write("tt1\ttvSeries\tExample\tExample\t0\t2005\t2013\t22\tComedy\n")
+        for i, runtime in enumerate([90, 22, 22, 45, 21, 23]):
+            f.write(f"tte{i}\ttt1\t{int(i > 0)}\t{i + 1}\n")
+            g.write(f"tte{i}\ttvEpisode\tName\tName\t0\t2005\t0\t{runtime}\tComedy\n")
+    series, lengths = read_imdb(episodes, basics, {b"tt1"})
+    row = {"imdb": "tt1", "external_id": "123", "external_source": "tmdb", "episodes": 5}
+    assert resolve(row, series, lengths, {}, {}) == (22, "imdb_episodes", 5)
+    assert resolve(row, series, {"tt1": [110] * 5}, {}, {}) == (22, "imdb_series", None)
+    series["tt1"] = ["tvMiniSeries", "Example", "2005", "720"]
+    assert resolve(row, series, {}, {}, {}) is None
+    assert resolve(row, series, {}, {"123": 42}, {}) == (42, "tmdb_format", None)

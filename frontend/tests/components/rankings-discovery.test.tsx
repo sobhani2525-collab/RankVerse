@@ -2,17 +2,18 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import RankingsPage, { generateMetadata } from "@/app/rankings/page";
 
-const { rankings, push } = vi.hoisted(() => ({ rankings: vi.fn(), push: vi.fn() }));
+const { rankings, push, saveLater } = vi.hoisted(() => ({ rankings: vi.fn(), push: vi.fn(), saveLater: vi.fn() }));
 vi.mock("@/lib/api", () => ({ getRankingsPage: rankings }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/SimilarRankingFilter", () => ({ default: () => null }));
-vi.mock("@/components/entities/poster-card", () => ({ default: () => null }));
 vi.mock("@/contexts/WatchLaterContext", () => ({
-  useWatchLater: () => ({ isWatchLater: () => false, toggleWatchLater: vi.fn() }),
+  useWatchLater: () => ({ isWatchLater: () => false, toggleWatchLater: saveLater }),
 }));
-vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: null }) }));
+vi.mock("@/contexts/FavoritesContext", () => ({
+  useFavorites: () => ({ isFavorite: () => false, toggleFavorite: vi.fn() }),
+}));
 
-it("keeps compatible filters in pagination and type links and renders episode metadata", async () => {
+it("keeps compatible filters in pagination and type links without extra card details", async () => {
   const searchParams = Promise.resolve({
     type: "tv_series", origin: "foreign", genre: "mystery", period: "modern", runtime_under: "60", imdb_min: "8",
   });
@@ -24,16 +25,20 @@ it("keeps compatible filters in pagination and type links and renders episode me
   expect(rankings).toHaveBeenLastCalledWith("tv_series", expect.objectContaining({
     genre: "mystery", year_from: year - 10, year_to: year - 4, imdb_min: 8, runtime_under: 60, origin: "foreign",
   }));
-  expect(screen.getByText("هر قسمت ۴۵ دقیقه")).toBeVisible();
-  expect(screen.getByText("۸.۳")).toBeVisible();
+  expect(screen.queryByText("هر قسمت ۴۵ دقیقه")).toBeNull();
+  expect(screen.queryByText("۸.۳")).toBeNull();
   expect(screen.getByRole("link", { name: "صفحهٔ ۲" })).toHaveAttribute("href",
     "/rankings?type=tv_series&genre=mystery&origin=foreign&period=modern&imdb_min=8&runtime_under=60&page=2");
   expect(screen.getByRole("tab", { name: "فیلم" })).toHaveAttribute("href",
     "/rankings?genre=mystery&origin=foreign&period=modern&imdb_min=8&runtime_under=60");
   expect((await generateMetadata({ searchParams })).robots).toMatchObject({ index: false });
-  fireEvent.click(screen.getByText("دیدمش"));
-  expect(screen.getByRole("button", { name: "دیدمش ✓" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByText("دیدمش ✓"));
+  expect(screen.getByText("Test")).toBeVisible();
+  expect(screen.queryByText("دیدمش")).toBeNull();
+  expect(screen.queryByRole("button", { name: /علاقه‌مندی/ })).toBeNull();
+  const bookmark = screen.getByRole("button", { name: "بعداً می‌بینم" });
+  expect(bookmark).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(bookmark);
+  expect(saveLater).toHaveBeenCalledWith("1");
 });
 
 it("drops incompatible time on type change and clears one constraint in empty results", async () => {

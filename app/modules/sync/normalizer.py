@@ -3,6 +3,7 @@ import re
 from slugify import slugify
 
 from app.modules.sync.credits import strip_translator_credit
+from app.modules.sync.episode_runtime import tmdb_runtime
 
 
 _PERSIAN_SCRIPT = re.compile(r"[؀-ۿ]")
@@ -382,11 +383,7 @@ def normalize_tv_series(
         # TMDb vote_average is already 0-10, matches our internal scale
         "external_rating": raw.get("vote_average"),
         "external_vote_count": raw.get("vote_count"),
-        # Use the longest reported regular episode length for time budgets.
-        "episode_runtime": max(
-            (n for n in (raw.get("episode_run_time") or []) if type(n) is int and n > 0),
-            default=None,
-        ),
+        **tmdb_runtime(raw),
         "number_of_seasons": raw.get("number_of_seasons"),
         "number_of_episodes": raw.get("number_of_episodes"),
         "status": raw.get("status"),

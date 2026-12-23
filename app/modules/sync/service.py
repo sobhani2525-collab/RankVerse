@@ -60,6 +60,19 @@ def _merge_preserved_attributes(old: dict, new: dict) -> dict:
         for key in IMDB_ATTRIBUTE_KEYS:
             if key in old:
                 merged[key] = old[key]
+    # Preserve the larger all-season sample and never erase a known duration
+    # when a later TMDb response lacks episode data for the same series.
+    if "episode_runtime" in new and old.get("episode_runtime"):
+        same_imdb = old.get("imdb_id") and old.get("imdb_id") == new.get("imdb_id")
+        source = old.get("episode_runtime_source", "")
+        if (not source.startswith(("imdb", "tvmaze")) or same_imdb) and (
+            not new["episode_runtime"] or source == "manual"
+            or (source == "imdb_episodes" and old.get("episode_runtime_samples", 0) >= 3)
+        ):
+            for key in ("episode_runtime", "episode_runtime_source", "episode_runtime_samples"):
+                merged.pop(key, None)
+                if key in old:
+                    merged[key] = old[key]
     for key in MANUAL_ATTRIBUTE_KEYS:
         if key in old:
             merged[key] = old[key]

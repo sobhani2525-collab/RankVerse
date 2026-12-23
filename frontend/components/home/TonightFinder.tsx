@@ -35,7 +35,7 @@ export async function suggestions({ mood, kind, origin, time, period = "all", im
       ...(page > 1 ? { page } : {}),
       ...yearRange(period),
       ...(imdbMin ? { imdb_min: imdbMin } : {}),
-      page_size: pageSize, genre: mood || undefined, origin: origin || undefined, runtime_under: time || undefined,
+      page_size: pageSize, mood: mood || undefined, origin: origin || undefined, runtime_under: time || undefined,
     }, { fresh: true });
     const picks = items.flatMap((item) => {
       const minutes = type === "movie" ? item.runtime : item.episode_runtime;
@@ -59,7 +59,8 @@ type Pool = Awaited<ReturnType<typeof suggestions>>;
 
 // Keep two high-ranked titles and draw a discovery from the less-voted half.
 function mixPicks<T extends { item: MovieListItem }>(picks: T[]): T[] {
-  const ranked = picks.sort((a, b) => (b.item.computed_score ?? -1) - (a.item.computed_score ?? -1));
+  const score = (item: MovieListItem) => item.mood_score ?? item.computed_score ?? -1;
+  const ranked = picks.sort((a, b) => score(b.item) - score(a.item));
   if (ranked.length <= batchSize) return ranked;
   const mixed: T[] = [];
   while (ranked.length) {
@@ -184,8 +185,8 @@ function Results({ answers, period, imdbMin, initial, relax }: Filters & {
                     </div>
                   )}
                   <p className="mt-2 text-sm leading-6 text-teal">
-                    {item.year && <>{toFaDigits(item.year)} · </>}{kinds[type]} {answers.mood ? genreLabel(answers.mood) : scoreReason(item)}
-                    {minutes && minutes > 0 ? ` · ${type === "tv_series" ? "هر قسمت " : ""}${toFaDigits(minutes)} دقیقه` : null}
+                    {item.year && <>{toFaDigits(item.year)} · </>}{kinds[type]} {item.matched_genre ? genreLabel(item.matched_genre) : answers.mood && item.mood_score != null ? `با حال‌وهوای ${moods[answers.mood]} طبق خلاصهٔ داستان` : scoreReason(item)}
+                    {minutes && minutes > 0 ? ` · ${type === "tv_series" ? "هر قسمت حدود " : ""}${toFaDigits(minutes)} دقیقه` : null}
                   </p>
                 </div>
               </Link>
@@ -269,7 +270,7 @@ export default function TonightFinder({ initial }: { initial?: TonightSnapshot }
           امشب {kind ? <>یه {token("kind", kinds[kind])}</> : mood || origin ? "یه اثر" : "یه چیزی"}
           {" "}{mood && token("mood", moods[mood])}{" "}{origin && token("origin", origins[origin])}
           {period !== "all" && <> از بین آثار <strong className="text-teal">{periods[period]}</strong></>} می‌خوام
-          {time ? <> که {kind === "tv_series" ? "هر قسمتش" : kind ? "" : "خودش یا یک قسمتش"} {token("time", times[time])} تموم شه</> : null}.
+          {time ? <> که {kind === "tv_series" ? "هر قسمتش معمولاً" : kind ? "" : "خودش یا یک قسمتش"} {token("time", times[time])} تموم شه</> : null}.
           {step === "results" && <div className="text-sm">
             {!mood && token("mood", "انتخاب حال‌وهوا")}
             {!kind && token("kind", "انتخاب نوع اثر")}
@@ -310,7 +311,10 @@ export default function TonightFinder({ initial }: { initial?: TonightSnapshot }
       ) : (
         <>
           <h2 className="font-display text-xl">{questions[step]}</h2>
-          {step === "time" && !kind && <p className="mt-1 text-sm text-ink-dim">مدت کل فیلم یا یک قسمت از سریال حساب می‌شه.</p>}
+          {step === "time" && kind === "tv_series" && (
+            <p className="mt-1 text-sm text-ink-dim">مدت معمول یک قسمت رو حساب می‌کنیم. بعضی قسمت‌ها ممکنه طولانی‌تر باشن.</p>
+          )}
+          {step === "time" && !kind && <p className="mt-1 text-sm text-ink-dim">مدت کل فیلم یا زمان معمول یک قسمت از سریال حساب می‌شه.</p>}
           <div className="my-4 flex flex-wrap gap-2">
             {[...options, ["", "فرقی نداره"]].map(([value, label]) => (
               <button key={value} aria-pressed={answers[step] === (step === "time" ? Number(value) : value)}

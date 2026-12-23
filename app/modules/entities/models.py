@@ -3,7 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import ForeignKey, Index, Integer, String, Text, DateTime, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 
 from app.core.database import Base
 
@@ -29,6 +29,9 @@ class Entity(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    # Populated only by mood-filtered rankings, never stored on the entity.
+    mood_priority: Mapped[int | None] = query_expression()
 
     ranking: Mapped["EntityRanking"] = relationship(
         back_populates="entity", uselist=False, passive_deletes=True
