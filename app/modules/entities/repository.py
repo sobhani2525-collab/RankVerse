@@ -128,23 +128,23 @@ class EntityRepository:
         exclude_genre_slugs: tuple[str, ...] = (),
         runtime_under: int | None = None,
         imdb_min: float | None = None,
+        mood: str | None = None,
     ) -> tuple[list[Entity], int]:
         stmt = select(Entity).where(Entity.entity_type == entity_type)
 
-        if genre_slug:
-            # Filter entities that have a has_genre edge pointing to the genre entity with this slug
+        # Mood uses the same genre mapping as Tonight. Require both when distinct.
+        for slug in dict.fromkeys((genre_slug, mood)):
+            if not slug:
+                continue
             genre_subq = (
                 select(RelationshipEdge.from_entity_id)
                 .join(Entity, Entity.id == RelationshipEdge.to_entity_id)
                 .where(
                     RelationshipEdge.relation_type == "has_genre",
-                    Entity.slug == genre_slug,
+                    Entity.slug == slug,
                 )
             )
-            stmt = select(Entity).where(
-                    Entity.entity_type == entity_type,
-                    Entity.id.in_(genre_subq),
-            )
+            stmt = stmt.where(Entity.id.in_(genre_subq))
 
         stmt = _apply_origin(stmt, Entity, origin)
 

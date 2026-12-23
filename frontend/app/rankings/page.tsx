@@ -3,6 +3,8 @@ import { NavTransitionBody, NavTransitionProvider, TransitionLink } from "@/comp
 import RankingsPager from "@/components/RankingsPager";
 import AddToListMenu from "@/components/entities/add-to-list-menu";
 import PosterCard, { type PosterCardEntity } from "@/components/entities/poster-card";
+import RankingGrid from "./RankingGrid";
+import { imdbMinimums, moods, periods, periodLabel, runtimeLimits, yearRange, type Period } from "@/lib/discovery-filters";
 import RankingFilters from "@/components/RankingFilters";
 import SimilarRankingFilter from "@/components/SimilarRankingFilter";
 import { getRankingsPage, getRelatedEntitiesWithSource, type SimilarRankingSource } from "@/lib/api";
@@ -25,26 +27,32 @@ const GENRES = [
 
 interface Filters {
   genre?: string;
+  mood?: keyof typeof moods;
   sort?: string;
   decade?: number;
   origin?: string;
   runtimeUnder?: number;
+  imdbMin?: number;
+  period?: Period;
 }
 
 function buildHref(type: RankingType, page: number, f: Filters = {}): string {
   const qs = new URLSearchParams();
   if (type === "tv_series") qs.set("type", "tv_series");
+  if (f.mood) qs.set("mood", f.mood);
   if (f.genre) qs.set("genre", f.genre);
   if (f.decade) qs.set("decade", String(f.decade));
   if (f.origin && f.origin !== "all") qs.set("origin", f.origin);
   if (f.sort && f.sort !== "score") qs.set("sort", f.sort);
-  if (type === "movie" && f.runtimeUnder) qs.set("runtime_under", String(f.runtimeUnder));
+  if (f.period && f.period !== "all") qs.set("period", f.period);
+  if (f.imdbMin) qs.set("imdb_min", String(f.imdbMin));
+  if (f.runtimeUnder && runtimeLimits(type).includes(f.runtimeUnder)) qs.set("runtime_under", String(f.runtimeUnder));
   if (page > 1) qs.set("page", String(page));
   const s = qs.toString();
   return s ? `/rankings?${s}` : "/rankings";
 }
 
-type RankingsSearchParams = { type?: string; page?: string; genre?: string; sort?: string; decade?: string; origin?: string; runtime_under?: string; similar_to?: string; similar_title?: string };
+type RankingsSearchParams = { type?: string; page?: string; mood?: string; genre?: string; sort?: string; decade?: string; origin?: string; runtime_under?: string; imdb_min?: string; period?: string; similar_to?: string; similar_title?: string };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<RankingsSearchParams> }): Promise<Metadata> {
   const params = await searchParams;
@@ -55,7 +63,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const plural = type === "tv_series" ? "سریال‌ها" : "فیلم‌ها";
   // Genre/decade pages are real landing pages ("بهترین فیلم‌های ترسناک دهه ۹۰").
   // Re-sorted or origin-filtered views duplicate them, so they stay out of the index.
-  const duplicate = Boolean(params.similar_to) || (params.sort !== undefined && params.sort !== "score") || (params.origin ?? "all") !== "all" || (type === "movie" && params.runtime_under === "90");
+  const duplicate = Boolean(params.similar_to) || (params.sort !== undefined && params.sort !== "score") || (params.origin ?? "all") !== "all" || Boolean(params.mood || params.runtime_under || params.imdb_min || params.period);
   const canonical = buildHref(type, page, { genre, decade });
 
   const parts = [`بهترین ${plural}`];
@@ -82,12 +90,17 @@ export default async function RankingsPageRoute({
   const params = await searchParams;
   const type = parseRankingType(params.type);
   const page = parsePage(params.page);
+  const mood = (Object.keys(moods) as (keyof typeof moods)[]).find(key => key === params.mood);
   const genre = params.genre?.trim() || undefined;
   const sort = parseSort(params.sort);
   const decade = parseDecade(params.decade);
   const origin = parseOrigin(params.origin);
-  const runtimeUnder = type === "movie" && params.runtime_under === "90" ? 90 : undefined;
-  const filters: Filters = { genre, sort, decade, origin, runtimeUnder };
+  const runtimeUnder = runtimeLimits(type).find(n => String(n) === params.runtime_under);
+  const imdbMin = imdbMinimums.find(n => String(n) === params.imdb_min);
+  const period = (Object.keys(periods) as Period[]).find(key => !decade && key === params.period) ?? "all";
+  const filters: Filters = { mood, genre, sort, decade, origin, runtimeUnder, imdbMin, period };
+  const filtered = Boolean(mood || genre || decade || origin !== "all" || runtimeUnder || imdbMin || period !== "all" || sort !== "score");
+  const resetHref = buildHref(type, 1);
   const similar = typeof params.similar_to === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(params.similar_to)
     ? { id: params.similar_to, title: typeof params.similar_title === "string" ? params.similar_title : "" }
     : undefined;
@@ -106,11 +119,12 @@ export default async function RankingsPageRoute({
         page,
         page_size: PAGE_SIZE,
         genre,
+        mood,
         sort,
         origin,
         runtime_under: runtimeUnder,
-        year_from: decade,
-        year_to: decade ? decade + 9 : undefined,
+        imdb_min: imdbMin,
+        ...(decade ? { year_from: decade, year_to: decade + 9 } : yearRange(period)),
       });
     }
   } catch (err) {
@@ -124,7 +138,7 @@ export default async function RankingsPageRoute({
     <main className="mx-auto max-w-7xl px-6 py-14">
       <NavTransitionProvider>
       <p className="kicker text-teal/80">The universe, ranked</p>
-      <h1 className="font-display mt-3 text-3xl text-ink sm:text-4xl">{similar ? "آثار مشابه" : runtimeUnder ? "فیلم‌های زیر ۹۰ دقیقه" : "رتبه‌بندی کامل"}</h1>
+      <h1 className="font-display mt-3 text-3xl text-ink sm:text-4xl">{similar ? "آثار مشابه" : runtimeUnder ? `${type === "movie" ? "فیلم‌های" : "سریال‌ها با قسمت‌های"} زیر ${toFaDigits(runtimeUnder)} دقیقه` : "رتبه‌بندی کامل"}</h1>
       {!similar && runtimeUnder && (
         <TransitionLink href={buildHref(type, 1, { ...filters, runtimeUnder: undefined })} className="mt-2 inline-flex min-h-11 items-center text-sm text-gold">
           برداشتن فیلتر مدت
@@ -154,8 +168,20 @@ export default async function RankingsPageRoute({
           ))}
         </div>
 
+        <div className="contents max-sm:[&>div]:w-full max-sm:[&>div>button]:w-full max-sm:[&>div>button]:justify-between max-sm:[&>div>div]:w-full [&>div>button]:min-h-11 [&>div>button]:h-auto [&_.truncate]:whitespace-normal">
         <RankingFilters
           selects={[
+            {
+              label: "حس و حال:",
+              en: "MOOD",
+              value: mood ?? "",
+              options: [
+                ["", "فرقی نداره", buildHref(type, 1, { ...filters, mood: undefined })],
+                ...(Object.keys(moods) as (keyof typeof moods)[]).map(key => [
+                  key, moods[key], buildHref(type, 1, { ...filters, mood: key }),
+                ] as const),
+              ],
+            },
             {
               label: "ژانر:",
               en: "GENRE",
@@ -169,18 +195,39 @@ export default async function RankingsPageRoute({
               ],
             },
             {
-              label: "زبان:",
-              en: "LANGUAGE",
+              label: "مبدأ:",
+              en: "ORIGIN",
               value: origin,
-              options: ORIGIN_OPTIONS.map(([v, l]) => [v, l, buildHref(type, 1, { ...filters, origin: v })] as const),
+              options: ORIGIN_OPTIONS.map(([v, l]) => [v, v === "persian" ? "ایرانی" : l, buildHref(type, 1, { ...filters, origin: v })] as const),
             },
             {
-              label: "دهه:",
-              en: "DECADE",
-              value: decade ? String(decade) : "",
+              label: "دورهٔ زمانی:",
+              en: "PERIOD",
+              value: decade ? String(decade) : period,
               options: [
-                ["", "همه", buildHref(type, 1, { ...filters, decade: undefined })],
-                ...DECADES.map((d) => [String(d), toFaDigits(d), buildHref(type, 1, { ...filters, decade: d })] as const),
+                ...(Object.keys(periods) as Period[]).map(key => [
+                  key, key === "all" ? "همه" : periodLabel(key),
+                  buildHref(type, 1, { ...filters, decade: undefined, period: key }),
+                ] as const),
+                ...DECADES.map(d => [String(d), `دههٔ ${toFaDigits(d)}`, buildHref(type, 1, { ...filters, period: undefined, decade: d })] as const),
+              ],
+            },
+            {
+              label: type === "movie" ? "مدت فیلم:" : "مدت هر قسمت:",
+              en: "RUNTIME",
+              value: String(runtimeUnder ?? ""),
+              options: [
+                ["", "همه", buildHref(type, 1, { ...filters, runtimeUnder: undefined })],
+                ...runtimeLimits(type).map(n => [String(n), `زیر ${toFaDigits(n)} دقیقه`, buildHref(type, 1, { ...filters, runtimeUnder: n })] as const),
+              ],
+            },
+            {
+              label: "حداقل IMDb:",
+              en: "IMDB",
+              value: String(imdbMin ?? ""),
+              options: [
+                ["", "همه", buildHref(type, 1, { ...filters, imdbMin: undefined })],
+                ...imdbMinimums.map(n => [String(n), `${toFaDigits(n)} و بالاتر`, buildHref(type, 1, { ...filters, imdbMin: n })] as const),
               ],
             },
             {
@@ -191,7 +238,11 @@ export default async function RankingsPageRoute({
             },
           ]}
         />
+        </div>
 
+        {filtered && <TransitionLink href={resetHref} className="inline-flex min-h-11 items-center text-sm font-bold text-teal hover:underline">
+          پاک کردن فیلترها
+        </TransitionLink>}
         {result.total !== null && (
           <span className="text-xs text-muted">
             <span className="num">{toFaDigits(result.total)}</span> عنوان
@@ -209,18 +260,24 @@ export default async function RankingsPageRoute({
         ) : result.items.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface/60 px-6 py-10 text-center text-muted">
             {similar ? "اثر مشابهی پیدا نشد." : "عنوانی با این فیلترها پیدا نشد."}
+            {!similar && filtered && (
+              <div className="mt-3 flex flex-wrap justify-center gap-4 text-sm text-teal">
+                {runtimeUnder && <TransitionLink href={buildHref(type, 1, { ...filters, runtimeUnder: undefined })}>بدون محدودیت زمان</TransitionLink>}
+                {mood && <TransitionLink href={buildHref(type, 1, { ...filters, mood: undefined })}>بدون محدودیت حس و حال</TransitionLink>}
+                {imdbMin && <TransitionLink href={buildHref(type, 1, { ...filters, imdbMin: undefined })}>بدون حداقل امتیاز</TransitionLink>}
+                <TransitionLink href={resetHref}>نمایش همه</TransitionLink>
+              </div>
+            )}
           </div>
+        ) : !similar ? (
+          <RankingGrid items={result.items} />
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-6">
             {result.items.map((item) => (
-              similar ? (
-                <div key={item.id} className="flex min-w-0 flex-col gap-2">
-                  <PosterCard entity={item} fluid />
-                  <AddToListMenu entity={item} compact />
-                </div>
-              ) : (
-                <PosterCard key={item.id} entity={item} fluid />
-              )
+              <div key={item.id} className="flex min-w-0 flex-col gap-2">
+                <PosterCard entity={item} fluid />
+                <AddToListMenu entity={item} compact />
+              </div>
             ))}
           </div>
         )}

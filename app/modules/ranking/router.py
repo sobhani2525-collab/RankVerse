@@ -33,6 +33,7 @@ async def top_movies(
     origin: Literal["all", "persian", "foreign"] = "all",
     runtime_under: int | None = Query(None, ge=2, le=600),
     imdb_min: float | None = Query(None, ge=1, le=10),
+    mood: Literal["family", "mystery", "comedy", "action"] | None = None,
 ):
     async def load():
         # Own session: a stale entry is refreshed in the background, after
@@ -42,7 +43,7 @@ async def top_movies(
             # are fan-voted far above theatrical films; keep them out of the movie ranking.
             items, total = await EntityService(db).list_movies(
                 page, page_size, genre_slug=genre, year_from=year_from, year_to=year_to, sort_by=sort,
-                origin=origin, exclude_genre_slugs=RANKING_EXCLUDED_MOVIE_GENRES, runtime_under=runtime_under, imdb_min=imdb_min,
+                origin=origin, exclude_genre_slugs=RANKING_EXCLUDED_MOVIE_GENRES, runtime_under=runtime_under, imdb_min=imdb_min, mood=mood,
             )
         return envelope(
             data=[i.model_dump() for i in items],
@@ -50,7 +51,7 @@ async def top_movies(
         )
 
     return await cached(
-        ("rank-movies", page, page_size, genre, year_from, year_to, sort, origin, runtime_under, imdb_min),
+        ("rank-movies", page, page_size, genre, year_from, year_to, sort, origin, runtime_under, imdb_min, mood),
         settings.cache_ttl_lists, load, stale_for=settings.cache_stale_seconds,
     )
 
@@ -98,6 +99,7 @@ async def movie_ranking_highlights(slug: str):
 async def top_tv_series(
     runtime_under: int | None = Query(None, ge=2, le=600),
     imdb_min: float | None = Query(None, ge=1, le=10),
+    mood: Literal["family", "mystery", "comedy", "action"] | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     genre: str | None = None,
@@ -110,7 +112,7 @@ async def top_tv_series(
         async with _database.background_read_session() as db:
             items, total = await EntityService(db).list_tv_series(
                 page, page_size, genre_slug=genre, year_from=year_from, year_to=year_to, sort_by=sort, origin=origin,
-                runtime_under=runtime_under, imdb_min=imdb_min,
+                runtime_under=runtime_under, imdb_min=imdb_min, mood=mood,
             )
         return envelope(
             data=[i.model_dump() for i in items],
@@ -118,7 +120,7 @@ async def top_tv_series(
         )
 
     return await cached(
-        ("rank-tv", page, page_size, genre, year_from, year_to, sort, origin, runtime_under, imdb_min),
+        ("rank-tv", page, page_size, genre, year_from, year_to, sort, origin, runtime_under, imdb_min, mood),
         settings.cache_ttl_lists, load, stale_for=settings.cache_stale_seconds,
     )
 

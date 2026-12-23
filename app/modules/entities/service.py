@@ -108,10 +108,11 @@ class EntityService:
         exclude_genre_slugs: tuple[str, ...] = (),
         runtime_under: int | None = None,
         imdb_min: float | None = None,
+        mood: str | None = None,
     ) -> tuple[list[MovieListItem], int]:
         entities, total = await self.repo.list_movies(
             page, page_size, genre_slug, year_from, year_to, sort_by, entity_type, origin, exclude_genre_slugs,
-            runtime_under=runtime_under, imdb_min=imdb_min,
+            runtime_under=runtime_under, imdb_min=imdb_min, mood=mood,
         )
         return [_movie_list_item(e) for e in entities], total
 
@@ -154,13 +155,14 @@ class EntityService:
         origin: str = "all",
         runtime_under: int | None = None,
         imdb_min: float | None = None,
+        mood: str | None = None,
     ) -> tuple[list[MovieListItem], int]:
         """Mirrors list_movies for entity_type='tv_series' -- MovieListItem's
         fields (title/poster/year/score/votes/media) are generic enough to
         reuse as-is rather than duplicating the shape under a new name."""
         return await self.list_movies(
             page, page_size, genre_slug, year_from, year_to, sort_by, "tv_series", origin,
-            runtime_under=runtime_under, imdb_min=imdb_min,
+            runtime_under=runtime_under, imdb_min=imdb_min, mood=mood,
         )
 
     async def get_movie_entity(self, slug: str):

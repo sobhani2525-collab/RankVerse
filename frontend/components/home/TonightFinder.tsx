@@ -13,42 +13,15 @@ import { genreLabel } from "@/lib/genre-labels";
 import { toFaDigits } from "@/lib/format-number";
 import { similarRankingsHref } from "@/lib/similar-rankings";
 import { displayTitle } from "@/lib/title";
+import { imdbMinimums, moods, periods, periodLabel, runtimeLimits, yearRange, type Period } from "@/lib/discovery-filters";
 import type { MovieListItem } from "@/lib/types";
 
-const moods = { family: "آرام و دلنشین", mystery: "معمایی و درگیرکننده", comedy: "خنده‌دار", action: "پرهیجان" };
 const kinds = { movie: "فیلم", tv_series: "سریال" };
 const origins = { persian: "ایرانی", foreign: "خارجی" };
 const times = { 30: "زیر ۳۰ دقیقه", 60: "زیر یک ساعت", 90: "زیر ۹۰ دقیقه", 120: "زیر دو ساعت" };
 type Answers = { mood?: keyof typeof moods | ""; kind?: keyof typeof kinds | ""; origin?: keyof typeof origins | ""; time?: keyof typeof times | 0 };
 type Step = keyof Answers;
-const periods = {
-  all: "فرقی نداره",
-  recent: "تازه‌ها",
-  modern: "نسبتاً جدید",
-  older: "قدیمی‌تر",
-  classic: "کلاسیک",
-};
-type Period = keyof typeof periods;
-
-function yearRange(period: Period) {
-  const year = new Date().getFullYear();
-  switch (period) {
-    case "recent": return { year_from: year - 3, year_to: year };
-    case "modern": return { year_from: year - 10, year_to: year - 4 };
-    case "older": return { year_from: year - 25, year_to: year - 11 };
-    case "classic": return { year_to: year - 26 };
-    case "all": return {};
-  }
-}
-
-function periodLabel(period: Period) {
-  const { year_from, year_to } = yearRange(period);
-  if (!year_to) return periods[period];
-  const years = year_from ? `${year_from} تا ${year_to}` : `${year_to} و قبل‌تر`;
-  return `${periods[period]} (${toFaDigits(years)})`;
-}
 const steps: Step[] = ["mood", "kind", "origin", "time"];
-const limits = (kind: Answers["kind"]) => kind === "movie" ? [60, 90, 120] : kind === "tv_series" ? [30, 60, 90] : [30, 60, 90, 120];
 const primary = "min-h-11 rounded-xl bg-teal px-4 text-sm font-bold text-bg disabled:opacity-40";
 
 type Kind = keyof typeof kinds;
@@ -275,7 +248,7 @@ export default function TonightFinder({ initial }: { initial?: TonightSnapshot }
 
   function choose(key: Step, value: string) {
     const next = { ...answers, [key]: key === "time" ? Number(value) : value };
-    if (key === "kind" && time && !limits(next.kind).includes(time)) delete next.time;
+    if (key === "kind" && time && !runtimeLimits(next.kind).includes(time)) delete next.time;
     setRestored(undefined);
     setAnswers(next);
     setStep(editing ? "results" : steps[steps.indexOf(key) + 1] ?? "results");
@@ -288,7 +261,7 @@ export default function TonightFinder({ initial }: { initial?: TonightSnapshot }
   }
   const options = step === "mood" ? Object.entries(moods) : step === "kind" ? Object.entries(kinds)
     : step === "origin" ? Object.entries(origins)
-    : Object.entries(times).filter(([n]) => limits(kind).includes(Number(n)));
+    : Object.entries(times).filter(([n]) => runtimeLimits(kind).includes(Number(n)));
   return (
     <section aria-label="پیشنهاد برای امشب" className="mt-6 rounded-2xl border border-violet-light/25 bg-[#0c1022]/95 p-3 text-ink sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 border-b border-border pb-3">
@@ -328,7 +301,7 @@ export default function TonightFinder({ initial }: { initial?: TonightSnapshot }
               <select className="min-h-11 rounded-xl border border-border bg-surface2 px-3 text-ink focus:border-teal"
                 value={imdbMin} onChange={(event) => { setRestored(undefined); setImdbMin(Number(event.target.value)); }}>
                 <option value={0}>فرقی نداره</option>
-                {[6, 7, 8, 9].map(n => <option key={n} value={n}>{toFaDigits(n)} و بالاتر</option>)}
+                {imdbMinimums.map(n => <option key={n} value={n}>{toFaDigits(n)} و بالاتر</option>)}
               </select>
             </label>
           </div>

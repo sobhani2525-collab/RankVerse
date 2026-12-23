@@ -1048,7 +1048,7 @@ export async function getPeoplePage(
 
 export async function getRankingsPage(
   entityType: "movie" | "tv_series",
-  params: { page?: number; page_size?: number; genre?: string; sort?: string; year_from?: number; year_to?: number; origin?: string; runtime_under?: number; imdb_min?: number } = {},
+  params: { page?: number; page_size?: number; genre?: string; sort?: string; year_from?: number; year_to?: number; origin?: string; runtime_under?: number; mood?: string; imdb_min?: number } = {},
   options: { fresh?: boolean } = {}
 ): Promise<RankingsPage> {
   const qs = new URLSearchParams();
@@ -1059,6 +1059,7 @@ export async function getRankingsPage(
   if (params.origin) qs.set("origin", params.origin);
   if (params.year_from) qs.set("year_from", String(params.year_from));
   if (params.year_to) qs.set("year_to", String(params.year_to));
+  if (params.mood) qs.set("mood", params.mood);
   if (params.imdb_min) qs.set("imdb_min", String(params.imdb_min));
   if (params.runtime_under) qs.set("runtime_under", String(params.runtime_under));
   const path = `/rankings/${entityType === "tv_series" ? "tv-series" : "movies"}?${qs.toString()}`;
