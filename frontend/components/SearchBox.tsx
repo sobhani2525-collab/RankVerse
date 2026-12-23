@@ -28,7 +28,7 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
   className?: string;
   inputRef?: React.Ref<HTMLInputElement>;
   placeholder?: string;
-  scope?: "screen" | "galaxy";
+  scope?: "discovery" | "screen" | "galaxy";
   onSelect?: (result: SearchResult) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -45,9 +45,9 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const data = await searchEntities(query.trim(), undefined, { scope, signal: controller.signal });
+        const data = await searchEntities(query.trim(), undefined, { scope: scope === "discovery" ? "galaxy" : scope, signal: controller.signal });
         if (controller.signal.aborted) return;
-        setResults(data.filter((r) => scope === "galaxy"
+        setResults(data.filter((r) => scope === "galaxy" || scope === "discovery"
           ? r.type === "movie" || r.type === "tv_series" || r.type === "person"
           : r.type in ROUTE_BY_TYPE));
       } catch {
@@ -84,7 +84,7 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
       return;
     }
     const basePath = ROUTE_BY_TYPE[result.type];
-    if (scope === "screen") trackAnalytics("movie_finder_start", { surface: "search" });
+    if (scope === "screen" || scope === "discovery") trackAnalytics("movie_finder_start", { surface: "search" });
     router.push(`${basePath}/${result.slug}`);
   }
 
@@ -130,7 +130,7 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
           }
         }}
         onFocus={() => query.trim() && setOpen(true)}
-        aria-label={scope === "galaxy" ? "جست‌وجو در کهکشان سینماگزین" : scope ? "جست‌وجوی فیلم و سریال" : "جست‌وجو در سینماگزین"}
+        aria-label={scope === "discovery" ? "جست‌وجوی فیلم، سریال یا هنرمند" : scope === "galaxy" ? "جست‌وجو در کهکشان سینماگزین" : scope ? "جست‌وجوی فیلم و سریال" : "جست‌وجو در سینماگزین"}
         placeholder={placeholder ?? (scope === "galaxy" ? "نام فیلم، سریال یا هنرمند" : scope ? "نام فارسی یا انگلیسی فیلم و سریال" : "جست‌وجو در سینماگزین")}
         maxLength={150}
         autoComplete="off"
@@ -152,7 +152,7 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
           ) : results.length > 0 ? (
             results.map((r) => {
               const { primary, secondary } = splitTitle(r);
-              const showSimilar = scope === "screen" && !onSelect && r.type === "movie";
+              const showSimilar = (scope === "screen" || scope === "discovery") && !onSelect && r.type === "movie";
               const metadata = (
                 <span className="num shrink-0 rounded-full border border-border bg-surface2 px-1.5 py-0.5 text-xs text-muted">
                   {entityTypeLabel(r.type)}{r.year ? ` · ${toFaDigits(r.year)}` : ""}

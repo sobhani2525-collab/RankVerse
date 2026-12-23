@@ -137,3 +137,23 @@ it("ignores late responses and shows the type and year of the current result", a
   fireEvent.keyDown(input, { key: "Enter" });
   expect(push).toHaveBeenCalledWith("/movies/dune-2021");
 });
+
+it.each([
+  ["movie", "/movies"],
+  ["tv_series", "/tv-series"],
+  ["person", "/person"],
+])("opens a %s from discovery without navigating to the graph", async (type, path) => {
+  vi.useFakeTimers();
+  search.mockResolvedValueOnce([
+    { id: "1", slug: "example", title: "Example", type, image_url: null },
+  ]);
+  render(<SearchBox scope="discovery" />);
+  const input = screen.getByRole("searchbox", { name: "جست‌وجوی فیلم، سریال یا هنرمند" });
+  fireEvent.change(input, { target: { value: "Example" } });
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+
+  expect(search.mock.calls[0][2].scope).toBe("galaxy");
+  expect(Boolean(screen.queryByRole("link", { name: /آثار مشابه/ }))).toBe(type === "movie");
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(push).toHaveBeenCalledWith(path + "/example");
+});
