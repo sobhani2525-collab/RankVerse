@@ -43,19 +43,10 @@ jobs:
             --tag cinemagozin-frontend:"$GITHUB_SHA" frontend
 
           package_dir="$RUNNER_TEMP/liara-frontend"
-          runtime_dir="$RUNNER_TEMP/liara-runtime-root"
-          mkdir -p "$package_dir" "$runtime_dir"
-          container_id="$(docker create --workdir / cinemagozin-frontend:"$GITHUB_SHA" sh -ec '
-            rm -rf /app /usr/local/lib/node_modules /opt/yarn-v*
-          ')"
+          mkdir -p "$package_dir"
+          container_id="$(docker create cinemagozin-frontend:"$GITHUB_SHA")"
           trap 'docker rm "$container_id" >/dev/null' EXIT
           docker cp "$container_id:/app/." - | xz -T2 -6 > "$package_dir/app.tar.xz"
-          docker start --attach "$container_id"
-          # Normalize tar order and timestamps so app-only edits leave this layer identical.
-          docker export "$container_id" | sudo tar -xf - -C "$runtime_dir"
-          sudo tar --sort=name --mtime=@0 --numeric-owner --format=gnu \
-            -C "$runtime_dir" -cf - . | xz -T2 -6 > "$package_dir/runtime.tar.xz"
-          sha256sum "$package_dir/runtime.tar.xz"
           du -h "$package_dir/"*.tar.xz
           cp frontend/Dockerfile.liara "$package_dir/Dockerfile"
           docker build --tag cinemagozin-liara-check "$package_dir"
@@ -85,14 +76,13 @@ jobs:
           liara deploy \
             --app="cinemagozin-web" \
             --platform="docker" \
-            --build-location="iran" \
             --port=3000 \
             --path="$RUNNER_TEMP/liara-frontend" \
             --api-token="$LIARA_TOKEN" \
             --message="Frontend ${GITHUB_SHA:0:12}" \
             --no-app-logs
 
-      - name: Verify live galaxy search on mobile
+      - name: Verify live radar and galaxy search on mobile
         if: github.event_name != 'pull_request'
         working-directory: frontend
         run: |
@@ -105,6 +95,10 @@ jobs:
           const browser = await chromium.launch();
           try {
             const page = await browser.newPage({ ...devices["Pixel 7"], locale: "fa-IR" });
+            await page.goto("https://cinemagozin.ir/?verify=" + process.env.GITHUB_SHA, { timeout: 60000 });
+            const posters = page.locator('[data-radar] a[href^="/movies/"]:visible');
+            await posters.first().waitFor({ timeout: 30000 });
+            console.log("Radar posters", await posters.count(), await posters.first().getAttribute("href"));
             await page.goto("https://cinemagozin.ir/?graph#universe", { timeout: 60000 });
             const search = page.getByRole("searchbox", { name: "جست‌وجو در کهکشان سینماگزین" });
             await search.fill("باشگا");

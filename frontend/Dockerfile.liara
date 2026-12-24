@@ -1,6 +1,4 @@
-FROM scratch
-# Keep the unchanged runtime layer reusable across frontend releases.
-ADD runtime.tar.xz /
+FROM node:20-alpine
 WORKDIR /app
 ADD app.tar.xz ./
 ENV NODE_ENV=production \
