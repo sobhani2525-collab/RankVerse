@@ -1173,3 +1173,17 @@ export async function getSimilarUsers(token: string, limit = 8): Promise<Similar
 export async function toggleUserFollow(token: string, userId: string): Promise<{ following: boolean }> {
   return authFetch<{ following: boolean }>(`/users/${userId}/follow`, token, { method: "POST" });
 }
+
+export interface RadarMovie {
+  id: string;
+  slug: string;
+  title: string;
+  year: number | null;
+  poster_path: string;
+  score: number | null;
+  ends_on?: string | null;
+}
+
+export function getRadar() {
+  return fetchEnvelope<RadarMovie[]>("/radar", 300, ["home-radar"]);
+}

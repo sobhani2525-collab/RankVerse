@@ -13,6 +13,7 @@ from app.modules.battles.tournament_router import router as tournament_battles_r
 from app.modules.battles.tournament_router import sitemap_router as battles_sitemap_router
 from app.modules.recommendations.router import router as recommendations_router
 from app.modules.taste.router import router as taste_router
+from app.modules.radar import router as radar_router
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.users_router import router as admin_users_router
 from app.modules.admin.audit_router import router as admin_audit_router
@@ -37,6 +38,7 @@ api_router = APIRouter(prefix="/api/v1")
 
 api_router.include_router(auth_router)
 api_router.include_router(admin_router)
+api_router.include_router(radar_router)
 api_router.include_router(admin_users_router)
 api_router.include_router(admin_audit_router)
 api_router.include_router(admin_entities_router)

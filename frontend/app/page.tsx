@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import HomeStats from "@/components/home/HomeStats";
 import HomeHero from "@/components/home/HomeHero";
+import Radar from "@/components/home/Radar";
 import HomeDiscovery from "@/components/home/HomeDiscovery";
 import { HomePicksProvider } from "@/components/home/HomePicks";
 import HomeBattleRows from "@/components/home/HomeBattleRows";
@@ -13,7 +14,7 @@ import DailyBattle from "@/components/home/DailyBattle";
 import HomeLists from "@/components/home/HomeLists";
 import BackToTop from "@/components/BackToTop";
 import {
-  getRankingsPage, getHeroGraphs, getListsTotal, getBattlesTotal, getPeoplePage, getMovieBySlug, getFeaturedLists,
+  getRadar, getRankingsPage, getHeroGraphs, getListsTotal, getBattlesTotal, getPeoplePage, getMovieBySlug, getFeaturedLists,
 } from "@/lib/api";
 import { toHomeTitle } from "@/lib/home-data";
 import { POOL_SIZE, weeklyFeaturedList } from "@/lib/home-lists";
@@ -45,12 +46,21 @@ async function fetchDetails(slugs: string[]): Promise<{ details: MovieDetail[] }
   return { details };
 }
 
+async function HomeRadar() {
+  const movies = await getRadar().catch(() => []);
+  return <Radar movies={movies} />;
+}
+
 export default function HomePage() {
   const moviePage = getRankingsPage("movie", { page_size: MOVIE_WINDOW });
   return (
     <main className="bg-[#0b0d1c]">
       <HomePicksProvider>
-        <HomeDiscovery />
+        <HomeDiscovery>
+          <Suspense fallback={<div aria-hidden className="h-[min(42vw,250px)] lg:hidden" />}>
+            <HomeRadar />
+          </Suspense>
+        </HomeDiscovery>
         <div id="home-galaxy" tabIndex={-1} className="scroll-mt-24">
           <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-8 sm:px-6" role="status">در حال بارگذاری کهکشان…</div>}>
             <HomeGalaxy />

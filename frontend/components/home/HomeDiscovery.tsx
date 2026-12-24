@@ -53,7 +53,7 @@ function track(destination: string) {
   trackDiscovery("Home intent clicked", { destination, placement: "hero" });
 }
 
-export default function HomeDiscovery() {
+export default function HomeDiscovery({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<"search" | "similar" | "tonight">("search");
   const [initial, setInitial] = useState<TonightSnapshot>();
   useEffect(() => {
@@ -71,53 +71,56 @@ export default function HomeDiscovery() {
   return (
     <div className="relative z-30 bg-[#0b0d1c]">
       <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-8">
-        <section aria-labelledby="home-discovery-title" className="relative isolate rounded-3xl border border-violet-light/25 bg-[#101329] px-3 pt-5 pb-2 sm:px-7 sm:pt-7 sm:pb-3">
+        <section aria-labelledby="home-discovery-title" className="group relative isolate rounded-3xl border border-violet-light/25 bg-[#101329] px-3 pt-5 pb-2 sm:px-7 sm:pt-7 sm:pb-3">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
-            <div className="absolute inset-0 bg-[url('/cinema-galaxy-mobile.webp')] bg-cover bg-left bg-no-repeat opacity-25 blur-sm lg:bg-[url('/cinema-galaxy.webp')] lg:opacity-100 lg:blur-none" />
+            <div className="absolute inset-0 bg-[url('/cinema-galaxy-mobile.webp')] bg-cover bg-left bg-no-repeat opacity-25 blur-sm lg:bg-[url('/cinema-galaxy.webp')] lg:opacity-100 lg:blur-none lg:group-has-[[data-radar]]:bg-[length:100%_auto] lg:group-has-[[data-radar]]:bg-[position:left_0_top_-3rem] xl:group-has-[[data-radar]]:bg-[position:left_0_top_-5rem] lg:group-has-[[data-radar]]:[mask-image:linear-gradient(black_30%,transparent_58%)]" />
             <div className="absolute inset-0 bg-gradient-to-l from-[#101329] via-[#101329]/80 to-transparent" />
           </div>
-          <div className="mx-auto max-w-xl lg:mx-0 lg:w-[56%]">
-            <h1 id="home-discovery-title" className="text-balance font-display text-2xl leading-tight text-ink sm:text-4xl">دنیای سینما رو به سبک خودت کشف کن</h1>
-            <p className="mt-1 text-sm leading-6 text-ink-dim sm:text-base">فیلم پیدا کن، ارتباطات سینمایی رو کشف کن و فهرست محبوب‌هات رو بساز.</p>
-            <SearchBox scope={similar ? "screen" : "discovery"} className="relative z-10 mt-4 w-full rounded-lg ring-1 ring-violet-light/40"
-              inputRef={input}
-              placeholder={similar ? "اسم فیلم یا سریالی که دوست داشتی رو بنویس" : "نام فیلم، سریال، بازیگر یا کارگردان"}
-              onSelect={similar ? (item) => router.push(similarRankingsHref({ id: item.id, title: displayTitle(item) })) : undefined}
-            />
-            <nav aria-label="کشف سینما" className="mt-3 grid gap-2">
-              <button type="button" aria-expanded={tonight} className={row + " from-gold/10 text-gold aria-expanded:border-gold"} onClick={() => {
-                if (!tonight) track("tonight");
-                setInitial(undefined);
-                setMode(tonight ? "search" : "tonight");
-                if (!tonight) requestAnimationFrame(() => document.getElementById("tonight")?.focus());
-              }}>
-                <Intent icon="sparkles" title="نمی‌دونم امشب چی ببینم" description="پیدا کردن فیلم مناسب حال‌وهوای من" />
-              </button>
-              <button type="button" aria-pressed={similar} className={row + " from-blue-400/10 text-blue-300 aria-pressed:border-blue-300"} onClick={() => {
-                if (!similar) track("similar");
-                setMode(similar ? "search" : "similar");
-                input.current?.focus();
-              }}>
-                <Intent icon="clapperboard" title="یه فیلم دیدم، شبیهش رو می‌خوام" description={similar ? "بازگشت به جست‌وجوی عادی" : "کشف فیلم‌هایی با حال‌وهوای مشابه"} />
-              </button>
-              <a href="#home-galaxy" className={row + " from-violet/20 text-violet-light"} onClick={(event) => {
-                track("#home-galaxy");
-                const target = document.getElementById("home-galaxy");
-                if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                target.focus({ preventScroll: true });
-                target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-              }}>
-                <Intent icon="orbit" title="می‌خوام دنیای سینما رو کشف کنم" description="از فیلم‌ها به بازیگران، کارگردانان و آثار دیگر" />
-              </a>
-            </nav>
-            <nav aria-label="میانبرها" className="mt-2 flex justify-between border-t border-white/10 pt-1">
-              {shortcuts.map(([icon, label, href]) => (
-                <Link key={href} href={href} prefetch={false} onClick={() => track(href)} className={interactive + " flex min-h-11 items-center justify-center gap-1 text-xs text-ink-dim hover:text-ink sm:gap-2 sm:px-3 sm:text-sm"}>
-                  <Icon name={icon} size={16} />{label}
-                </Link>
-              ))}
-            </nav>
+          <div className="relative mx-auto max-w-xl lg:max-w-none">
+            <div className="lg:w-[53%] lg:max-w-xl">
+              <h1 id="home-discovery-title" className="text-balance font-display text-2xl leading-tight text-ink sm:text-4xl">دنیای سینما رو به سبک خودت کشف کن</h1>
+              <p className="mt-1 text-sm leading-6 text-ink-dim sm:text-base">فیلم پیدا کن، ارتباطات سینمایی رو کشف کن و فهرست محبوب‌هات رو بساز.</p>
+              <SearchBox scope={similar ? "screen" : "discovery"} className="relative z-10 mt-4 w-full rounded-lg ring-1 ring-violet-light/40"
+                inputRef={input}
+                placeholder={similar ? "اسم فیلم یا سریالی که دوست داشتی رو بنویس" : "نام فیلم، سریال، بازیگر یا کارگردان"}
+                onSelect={similar ? (item) => router.push(similarRankingsHref({ id: item.id, title: displayTitle(item) })) : undefined}
+              />
+              <nav aria-label="کشف سینما" className="mt-3 grid gap-2">
+                <button type="button" aria-expanded={tonight} className={row + " from-gold/10 text-gold aria-expanded:border-gold"} onClick={() => {
+                  if (!tonight) track("tonight");
+                  setInitial(undefined);
+                  setMode(tonight ? "search" : "tonight");
+                  if (!tonight) requestAnimationFrame(() => document.getElementById("tonight")?.focus());
+                }}>
+                  <Intent icon="sparkles" title="نمی‌دونم امشب چی ببینم" description="پیدا کردن فیلم مناسب حال‌وهوای من" />
+                </button>
+                <button type="button" aria-pressed={similar} className={row + " from-blue-400/10 text-blue-300 aria-pressed:border-blue-300"} onClick={() => {
+                  if (!similar) track("similar");
+                  setMode(similar ? "search" : "similar");
+                  input.current?.focus();
+                }}>
+                  <Intent icon="clapperboard" title="یه فیلم دیدم، شبیهش رو می‌خوام" description={similar ? "بازگشت به جست‌وجوی عادی" : "کشف فیلم‌هایی با حال‌وهوای مشابه"} />
+                </button>
+                <a href="#home-galaxy" className={row + " from-violet/20 text-violet-light"} onClick={(event) => {
+                  track("#home-galaxy");
+                  const target = document.getElementById("home-galaxy");
+                  if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  target.focus({ preventScroll: true });
+                  target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+                }}>
+                  <Intent icon="orbit" title="می‌خوام دنیای سینما رو کشف کنم" description="از فیلم‌ها به بازیگران، کارگردانان و آثار دیگر" />
+                </a>
+              </nav>
+              <nav aria-label="میانبرها" className="mt-2 flex justify-between border-t border-white/10 pt-1">
+                {shortcuts.map(([icon, label, href]) => (
+                  <Link key={href} href={href} prefetch={false} onClick={() => track(href)} className={interactive + " flex min-h-11 items-center justify-center gap-1 text-xs text-ink-dim hover:text-ink sm:gap-2 sm:px-3 sm:text-sm"}>
+                    <Icon name={icon} size={16} />{label}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+            {children}
           </div>
           {tonight && <div id="tonight" tabIndex={-1} className="scroll-mt-24"><TonightFinder initial={initial} /></div>}
         </section>
