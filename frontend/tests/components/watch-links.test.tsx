@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import WatchLinks from "@/components/entities/watch-links";
 import type { WatchLink } from "@/lib/types";
+import { trackAnalytics } from "@/lib/ga4";
+
+vi.mock("@/lib/ga4", () => ({ trackAnalytics: vi.fn() }));
 
 const link = (over: Partial<WatchLink> = {}): WatchLink => ({
   id: "id-1",
@@ -27,6 +30,21 @@ describe("WatchLinks", () => {
     expect(filimo.getAttribute("rel")).toContain("noopener");
     expect(filimo.getAttribute("rel")).not.toContain("sponsored");
     expect(screen.getByRole("link", { name: /نماوا/ })).toHaveTextContent("رایگان");
+  });
+
+  it("reports separate provider IDs for the foreign pilot links", () => {
+    render(<WatchLinks entityId="movie-id" entityType="movie" links={[
+      link({ provider: "nmedia", provider_name: "ندا مدیا" }),
+      link({ id: "id-2", provider: "tamashakhoneh", provider_name: "تماشاخونه" }),
+    ]} />);
+    fireEvent.click(screen.getByRole("link", { name: /ندا مدیا/ }));
+    fireEvent.click(screen.getByRole("link", { name: /تماشاخونه/ }));
+    expect(trackAnalytics).toHaveBeenNthCalledWith(1, "watch_provider_click", {
+      entity_id: "movie-id", entity_type: "movie", provider: "nmedia",
+    });
+    expect(trackAnalytics).toHaveBeenNthCalledWith(2, "watch_provider_click", {
+      entity_id: "movie-id", entity_type: "movie", provider: "tamashakhoneh",
+    });
   });
 
   it("marks affiliate links as sponsored for search engines, without any note on the page", () => {
