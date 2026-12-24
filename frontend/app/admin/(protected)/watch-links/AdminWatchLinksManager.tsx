@@ -340,7 +340,7 @@ function LinksTable({ meta, version, onDeleted, onError }: { meta: Meta; version
                 </td>
                 <td className="px-3 py-2 text-muted">{meta.access_types.find((a) => a.key === r.access_type)?.name ?? r.access_type}</td>
                 <td className="num px-3 py-2">{toFaDigits(r.click_count)}</td>
-                <td className="px-3 py-2 text-xs text-muted">{r.source}</td>
+                <td className="px-3 py-2 text-xs text-muted">{r.source === "foreign_pilot" ? "پایلوت خارجی" : r.source === "catalog" ? "خودکار" : r.source}</td>
                 <td className="px-3 py-2 text-left">
                   <button type="button" onClick={() => remove(r)} className="text-xs text-red-400 hover:underline">حذف</button>
                 </td>

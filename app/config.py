@@ -296,6 +296,8 @@ class Settings(BaseSettings):
     # deadlines, notification and admin-alert cleanup.
     periodic_jobs_enabled: bool = True
 
+    watch_discovery_enabled: bool = False
+
     # Daily auto-created list (app/modules/auto_lists): when enabled, the
     # periodic loop creates `auto_lists_per_day` public list(s) per Tehran day
     # under the account with this email, at a date-dependent hour.

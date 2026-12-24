@@ -30,6 +30,8 @@ class Entity(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    watch_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
+
     # Populated only by mood-filtered rankings, never stored on the entity.
     mood_priority: Mapped[int | None] = query_expression()
 

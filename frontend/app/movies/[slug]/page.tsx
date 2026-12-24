@@ -108,7 +108,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
   return (
     <div className="relative isolate">
       <AmbientGlow posterPath={movie.poster_path} imageUrl={movie.media?.image_url} />
-    <main className="mx-auto max-w-7xl px-6 py-14">
+    <main data-analytics-title-id={movie.id} className="mx-auto max-w-7xl px-6 py-14">
       <JsonLd data={movieJsonLd(movie, `/movies/${slug}`)} />
       <Link href="/" className="text-sm text-white/60 hover:text-gold">
         بازگشت به فهرست
@@ -183,8 +183,6 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
             <BattleJumpButton />
           </div>
 
-          <WatchLinks links={movie.watch_links ?? []} />
-
           {movie.overview && (
             <div className="mt-6">
               <div className="flex items-center gap-2">
@@ -196,6 +194,8 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
               <p className="mt-2 text-[17px] leading-[2] text-ink/90 lg:text-[17px]">{movie.overview}</p>
             </div>
           )}
+
+          <WatchLinks links={movie.watch_links ?? []} entityId={movie.id} entityType="movie" />
         </div>
       </div>
 

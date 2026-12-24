@@ -17,6 +17,7 @@ type AnalyticsEvent =
   | ["battle_start" | "battle_complete", { surface: "arena" | "pool" }]
   | ["battle_vote", { surface: "daily" | "arena" | "tournament" | "pool" }]
   | ["list_item_vote"]
+  | ["watch_provider_click", { entity_id: string; entity_type: "movie" | "tv_series"; provider: string }]
   | ["movie_finder_start", { surface: "search" | "tonight" }]
   | ["list_item_opened"];
 
@@ -130,7 +131,12 @@ export function syncAnalytics(allowed: boolean, path: string, campaign: string) 
   consentGranted = true;
   lastPath = path;
   lastLocation = location.origin + page;
-  browser.gtag?.("event", "page_view", { ...context, send_to: measurementId });
+  const titleId = /^\/(movies|tv-series)\/detail$/.test(page)
+    ? document.querySelector<HTMLElement>("main[data-analytics-title-id]")?.dataset.analyticsTitleId
+    : undefined;
+  browser.gtag?.("event", "page_view", {
+    ...context, ...(titleId ? { entity_id: titleId } : {}), send_to: measurementId,
+  });
 }
 
 export function trackAnalytics(...[event, parameters]: AnalyticsEvent) {

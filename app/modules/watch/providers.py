@@ -24,11 +24,13 @@ PROVIDERS: tuple[Provider, ...] = (
     Provider("namava", "نماوا", ("namava.ir",)),
     Provider("telewebion", "تلوبیون", ("telewebion.com", "telewebion.ir")),
     Provider("filmnet", "فیلم‌نت", ("filmnet.ir",)),
+    Provider("nmedia", "ندا مدیا", ("nmedia.ir",)),
+    Provider("tamashakhoneh", "تماشاخونه", ("tmk.ir", "tamashakhoneh.ir")),
 )
 PROVIDER_BY_KEY = {p.key: p for p in PROVIDERS}
 PROVIDER_ORDER = {p.key: i for i, p in enumerate(PROVIDERS)}
 
-ACCESS_TYPES = {"subscription": "اشتراکی", "rent": "خرید یا اجاره", "free": "رایگان"}
+ACCESS_TYPES = {"subscription": "اشتراکی", "rent": "خرید یا اجاره", "free": "رایگان", "unknown": "مشاهدهٔ صفحهٔ اثر"}
 
 MAX_URL_LENGTH = 1000
 

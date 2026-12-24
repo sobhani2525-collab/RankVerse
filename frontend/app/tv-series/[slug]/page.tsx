@@ -128,7 +128,7 @@ export default async function TvSeriesDetailPage({ params }: { params: Promise<{
   return (
     <div className="relative isolate">
       <AmbientGlow posterPath={tv.poster_path} imageUrl={tv.media?.image_url} />
-    <main className="mx-auto max-w-7xl px-6 py-14">
+    <main data-analytics-title-id={tv.id} className="mx-auto max-w-7xl px-6 py-14">
       <JsonLd data={tvJsonLd(tv, `/tv-series/${slug}`)} />
       <Link href="/" className="text-sm text-white/60 hover:text-gold">
         بازگشت به فهرست
@@ -220,8 +220,6 @@ export default async function TvSeriesDetailPage({ params }: { params: Promise<{
             <BattleJumpButton />
           </div>
 
-          <WatchLinks links={tv.watch_links ?? []} />
-
           {tv.overview && (
             <div className="mt-6">
               <div className="flex items-center gap-2">
@@ -233,6 +231,8 @@ export default async function TvSeriesDetailPage({ params }: { params: Promise<{
               <p className="mt-2 text-[17px] leading-[2] text-ink/90 lg:text-[17px]">{tv.overview}</p>
             </div>
           )}
+
+          <WatchLinks links={tv.watch_links ?? []} entityId={tv.id} entityType="tv_series" />
 
           {tv.networks.length > 0 && (
             <div className="mt-6 flex flex-col items-start gap-2">
