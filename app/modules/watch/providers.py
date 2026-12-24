@@ -28,7 +28,7 @@ PROVIDERS: tuple[Provider, ...] = (
 PROVIDER_BY_KEY = {p.key: p for p in PROVIDERS}
 PROVIDER_ORDER = {p.key: i for i, p in enumerate(PROVIDERS)}
 
-ACCESS_TYPES = {"subscription": "اشتراکی", "rent": "خرید یا اجاره", "free": "رایگان"}
+ACCESS_TYPES = {"subscription": "اشتراکی", "rent": "خرید یا اجاره", "free": "رایگان", "unknown": "مشاهدهٔ صفحهٔ اثر"}
 
 MAX_URL_LENGTH = 1000
 

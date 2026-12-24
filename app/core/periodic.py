@@ -72,6 +72,16 @@ async def create_daily_battle() -> str | None:
         return battle.slug if battle else None
 
 
+async def refresh_watch_links() -> int:
+    from app.config import settings
+
+    if not settings.watch_discovery_enabled:
+        return 0
+    from app.modules.watch.discovery_job import discover_watch_links
+
+    return await discover_watch_links()
+
+
 # (name, job, interval in seconds)
 JOBS: list[tuple[str, Callable[[], Awaitable[object]], int]] = [
     ("tournament rounds", advance_tournament_rounds, 5 * 60),
@@ -79,6 +89,7 @@ JOBS: list[tuple[str, Callable[[], Awaitable[object]], int]] = [
     ("alerts maintenance", alerts_maintenance, 6 * 3600),
     ("daily auto list", create_daily_list, 20 * 60),
     ("daily auto battle", create_daily_battle, 20 * 60),
+    ("watch catalog discovery", refresh_watch_links, 5 * 60),
 ]
 
 
