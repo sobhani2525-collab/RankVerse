@@ -77,3 +77,33 @@ it.each([
     expect(tag).toHaveBeenCalledWith("set", expect.objectContaining({ send_page_view: false }));
   }
 });
+
+it("reports title views and provider clicks by entity ID after consent", async () => {
+  vi.resetModules();
+  vi.stubEnv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-6NWFR3VKQP");
+  const { syncAnalytics, trackAnalytics } = await import("../lib/ga4");
+  const tag = vi.fn();
+  vi.stubGlobal("gtag", tag);
+  window.history.replaceState(null, "", "/tv-series/example-title");
+  const main = document.createElement("main");
+  main.dataset.analyticsTitleId = "series-id";
+  document.body.append(main);
+  const click = { entity_id: "series-id", entity_type: "tv_series", provider: "filimo" } as const;
+
+  try {
+    syncAnalytics(false, location.pathname, "");
+    trackAnalytics("watch_provider_click", click);
+    expect(tag).not.toHaveBeenCalled();
+    syncAnalytics(true, location.pathname, "");
+    trackAnalytics("watch_provider_click", click);
+    expect(tag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({
+      page_location: location.origin + "/tv-series/detail",
+      entity_id: "series-id",
+    }));
+    expect(tag).toHaveBeenCalledWith("event", "watch_provider_click", {
+      ...click, send_to: "G-6NWFR3VKQP",
+    });
+  } finally {
+    main.remove();
+  }
+});
