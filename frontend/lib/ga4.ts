@@ -12,6 +12,7 @@ const containerId = /^GTM-[A-Z0-9]+$/.test(requestedContainerId ?? "")
 
 type AnalyticsEvent =
   | ["home_intent_click", { destination: string }]
+  | ["radar_movie_click", { destination: string; placement: string }]
   | ["sign_up", { method: "email" | "google" }]
   | ["battle_created" | "battle_published" | "list_create" | "list_published" | "list_item_add"]
   | ["battle_start" | "battle_complete", { surface: "arena" | "pool" }]

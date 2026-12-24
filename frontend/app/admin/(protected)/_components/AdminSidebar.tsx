@@ -12,6 +12,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "داشبورد", href: "/admin/dashboard" },
+  { label: "رادار سینماگُزین", href: "/admin/radar" },
   { label: "لینک مسیر گراف سینما", href: "/admin/graph-links" },
   { label: "موجودیت‌ها و روابط", href: "/admin/entities" },
   { label: "Ingestion و منابع داده", href: "/admin/ingestion" },

@@ -47,3 +47,11 @@ class AdminAuditLog(Base):
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RadarSettings(Base):
+    """Single ordered editorial selection for the home page."""
+    __tablename__ = "radar_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    config: Mapped[dict] = mapped_column(JSONB)

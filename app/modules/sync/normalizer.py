@@ -250,6 +250,7 @@ def normalize_movie(raw: dict, raw_fa: dict | None = None) -> dict:
         "original_language": raw.get("original_language"),
         "runtime": raw.get("runtime"),
         "year": year,
+        "release_date": raw.get("release_date") or None,
         "country": (raw.get("production_countries") or [{}])[0].get("iso_3166_1"),
         # TMDb vote_average is already 0-10, matches our internal scale
         "external_rating": raw.get("vote_average"),
