@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { distinctFa } from "@/lib/title";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -8,7 +8,7 @@ import { useAuthGate } from "@/contexts/AuthGateContext";
 import { toFaDigits } from "@/lib/format-number";
 import { absoluteUrl } from "@/lib/site";
 import ShareMenu from "@/components/share/ShareMenu";
-import WinnerStaysBattle, { Side, WinnerStaysItem } from "@/components/battle/WinnerStaysBattle";
+import WinnerStaysBattle, { DONE_ACTION, type Side, type WinnerStaysItem } from "@/components/battle/WinnerStaysBattle";
 import { detailPathFor } from "@/lib/entity-routes";
 import { SectionHeading } from "@/components/list-detail/ui";
 import { TournamentDetail, TournamentEntity, tournamentApi } from "@/lib/tournament";
@@ -25,18 +25,6 @@ function shuffled<T>(items: T[]): T[] {
   return copy;
 }
 
-const TOP_COUNT = 4;
-
-function TrophyIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M12 14v3.5M8.5 20h7M9.5 17.5h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function EntityLink({ entity, className, children }: { entity: TournamentEntity; className?: string; children: React.ReactNode }) {
   const href = detailPathFor(entity.entity_type, entity.slug);
   return href ? (
@@ -45,113 +33,6 @@ function EntityLink({ entity, className, children }: { entity: TournamentEntity;
     </Link>
   ) : (
     <span className={className}>{children}</span>
-  );
-}
-
-/** One entry of a run's standings: wins this run, and the pick it lost on (later = further). */
-interface RunRow {
-  entity: TournamentEntity;
-  wins: number;
-  out: number;
-}
-
-/**
- * One result card in the list-page style: a numbered node on a spine, poster and title.
- * The first card is the winner, in gold with a trophy.
- */
-function ResultCard({
-  entity,
-  rank,
-  index,
-  count,
-}: {
-  entity: TournamentEntity;
-  rank: number;
-  index: number;
-  count: number;
-}) {
-  const first = rank === 1;
-  return (
-    <li className="flex gap-3 sm:gap-4">
-      {/* the spine: a numbered node per entry, joined by a line */}
-      <div className="relative flex w-14 shrink-0 justify-center sm:w-12">
-        <span
-          className={`absolute w-px ${first ? "bg-gold/40" : "bg-violet-light/35"} ${index === 0 ? "top-11 sm:top-10" : "top-0"} ${index === count - 1 ? "h-11 sm:h-10" : "bottom-0"}`}
-          aria-hidden="true"
-        />
-        <span
-          className={`num relative z-10 mt-4 flex h-14 w-14 items-center justify-center rounded-full border-2 text-lg font-extrabold sm:h-12 sm:w-12 sm:text-base ${
-            first ? "border-gold bg-gold text-bg shadow-[0_0_0_5px_rgba(232,179,74,0.2)]" : "border-violet-light/60 bg-bg text-violet-light"
-          }`}
-        >
-          {toFaDigits(rank)}
-        </span>
-      </div>
-
-      <div
-        className={`mb-4 flex min-w-0 flex-1 flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:p-5 ${
-          first ? "border-gold/50 bg-gradient-to-br from-gold/[0.10] via-surface to-surface shadow-[0_0_0_1px_rgba(232,179,74,0.12)]" : "border-border bg-surface"
-        }`}
-      >
-        <EntityLink entity={entity} className="block w-full shrink-0 self-start transition hover:brightness-110 sm:w-auto">
-          <Poster entity={entity} size="w342" className={`w-full sm:w-28 ${first ? "!border-gold/60" : ""}`} />
-        </EntityLink>
-
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {first && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-              <span className="font-mono tracking-widest text-gold">WINNER</span>
-              <span className="text-muted">برنده نبرد</span>
-            </div>
-          )}
-          <EntityLink entity={entity} className="flex items-start gap-2.5 transition hover:brightness-110">
-            {first && <TrophyIcon className="mt-1 h-8 w-8 shrink-0 text-gold sm:h-9 sm:w-9" />}
-            <span className="min-w-0">
-              <span className={`block text-xl font-black leading-snug sm:text-2xl ${first ? "text-gold" : "text-ink"}`}>
-                {distinctFa(entity) || entity.title}
-              </span>
-              {distinctFa(entity) && (
-                <span className="block text-right text-sm text-ink-dim" dir="ltr">
-                  {entity.title}
-                </span>
-              )}
-            </span>
-          </EntityLink>
-          {entity.year ? (
-            <span
-              className={`num mt-1 inline-flex w-fit rounded-full border border-border bg-surface2 px-3 py-1 text-xs font-bold text-ink-dim ${
-                first ? "mr-[42px] sm:mr-[46px]" : ""
-              }`}
-            >
-              {toFaDigits(entity.year)}
-            </span>
-          ) : null}
-        </div>
-
-      </div>
-    </li>
-  );
-}
-
-/** The viewer's own run: its champion, then whoever won most and lasted longest. */
-function MyResults({ rows }: { rows: RunRow[] }) {
-  const top = rows.slice(0, TOP_COUNT);
-  return (
-    <section className="rv-rise mx-auto max-w-3xl">
-      <SectionHeading en="YOUR RESULT" fa="نتیجهٔ نبرد تو" />
-      <p className="mb-5 mt-1 text-xs text-muted">رتبه بر اساس تعداد برد در همین نبرد</p>
-      <ol>
-        {top.map((row, i) => (
-          <ResultCard
-            key={row.entity.id}
-            entity={row.entity}
-            rank={i + 1}
-            index={i}
-            count={top.length}
-          />
-        ))}
-      </ol>
-    </section>
   );
 }
 
@@ -229,7 +110,7 @@ function CommunityResults({ battle, mine }: { battle: TournamentDetail; mine: st
   );
 }
 
-/** A pool battle page: play the creator's pool "winner stays" style, then see the standings. */
+/** A pool battle page: play the creator's pool "winner stays" style, then see the winner. */
 export default function PoolView({
   battle,
   onChange,
@@ -244,12 +125,9 @@ export default function PoolView({
   const { getToken, isAuthenticated, loading: authLoading } = useAuth();
   const { openLoginModal } = useAuthGate();
   const router = useRouter();
-  const [runDone, setRunDone] = useState(false);
   const [myChampion, setMyChampion] = useState<string | null>(null);
-  // This run's tally, kept in a ref so recording a pick doesn't re-render the run.
-  const tally = useRef<Map<string, { wins: number; out: number }>>(new Map());
-  const pickCount = useRef(0);
-  const [myRows, setMyRows] = useState<RunRow[]>([]);
+  const [showCommunity, setShowCommunity] = useState(false);
+  const runDone = myChampion !== null;
   const [editing, setEditing] = useState(false);
   const signedIn = !authLoading && isAuthenticated;
   // ?view=results (the home page's "نتیجهٔ جمعی" link after a run there) opens on the
@@ -268,22 +146,13 @@ export default function PoolView({
         title_fa: p.title_fa,
         entity_type: p.entity_type,
         poster_path: p.poster_url?.startsWith("/") ? p.poster_url : null,
+        image_url: p.poster_url && !p.poster_url.startsWith("/") ? p.poster_url : null,
         year: p.year ?? null,
       })),
     // Shuffled once per visit, not on every poll/refresh of the battle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [battle.slug, battle.participants.length]
   );
-
-  const onPick = useCallback((championId: string, challengerId: string, winner: Side) => {
-    const [won, lost] = winner === "left" ? [championId, challengerId] : [challengerId, championId];
-    pickCount.current += 1;
-    const t = tally.current;
-    const w = t.get(won) ?? { wins: 0, out: 0 };
-    t.set(won, { ...w, wins: w.wins + 1 });
-    const l = t.get(lost) ?? { wins: 0, out: 0 };
-    t.set(lost, { ...l, out: pickCount.current });
-  }, []);
 
   const onVote = useCallback(
     async (championId: string, challengerId: string, winner: Side) => {
@@ -300,24 +169,11 @@ export default function PoolView({
 
   // The standings unlock once the viewer has played, so read the battle again after a run.
   const handleDone = useCallback((championId: string) => {
-    const byId = new Map(battle.participants.map((p) => [p.id, p]));
-    const rows: RunRow[] = [];
-    tally.current.forEach((v, id) => {
-      const entity = byId.get(id);
-      if (entity) rows.push({ entity, wins: v.wins, out: v.out });
-    });
-    // The champion first; then more wins, then knocked out later.
-    rows.sort((x, y) =>
-      x.entity.id === championId ? -1 : y.entity.id === championId ? 1 : y.wins - x.wins || y.out - x.out
-    );
-    setMyRows(rows);
     setMyChampion(championId);
-    setRunDone(true);
     reload();
-  }, [reload, battle.participants]);
+  }, [reload]);
 
   const playable = battle.status === "active";
-  const showResults = playable ? runDone : battle.status !== "draft";
   // Only while there is something to show: the standings (viewer has played), or the guest's login prompt.
   const resultsOnly =
     playable && resultsFirst && !runDone && !authLoading && (battle.leaderboard != null || !isAuthenticated);
@@ -401,28 +257,33 @@ export default function PoolView({
         </section>
       ) : playable ? (
         <section className="mt-10">
-          {showResults && myRows.length > 0 && <MyResults rows={myRows} />}
-          <div className={showResults ? "mt-2" : ""}>
-            <WinnerStaysBattle
-              items={items}
-              category={battle.entity_type}
-              signedIn={signedIn}
-              reason="هر بار برنده می‌ماند و با گزینهٔ بعدی روبه‌رو می‌شود"
-              share={{ url: absoluteUrl(`/battles/${battle.slug}`), topic: null, battleName: battle.title }}
-              savePick={onVote}
-              onPick={onPick}
-              onDone={handleDone}
-              onNext={() => router.push("/battles")}
-              doneView="actions"
-            />
-            {!signedIn && !authLoading && !runDone && (
-              <div className="mt-8 flex flex-col items-center gap-2 text-center">
-                <button type="button" onClick={openLoginModal} className="btn-primary text-sm hover:opacity-90">ورود</button>
-                <p className="text-xs text-muted">برای ثبت انتخاب‌هایت در نتیجهٔ نبرد باید وارد شوی.</p>
-              </div>
-            )}
-          </div>
-          {showResults && <CommunityResults battle={battle} mine={myChampion} />}
+          <WinnerStaysBattle
+            items={items}
+            category={battle.entity_type}
+            signedIn={signedIn}
+            reason="هر بار برنده می‌ماند و با گزینهٔ بعدی روبه‌رو می‌شود"
+            share={{ url: absoluteUrl(`/battles/${battle.slug}`), topic: null, battleName: battle.title }}
+            savePick={onVote}
+            onDone={handleDone}
+            onNext={() => router.push("/battles")}
+            extraDoneActions={
+              <button
+                type="button"
+                aria-expanded={showCommunity}
+                onClick={() => setShowCommunity((visible) => !visible)}
+                className={DONE_ACTION}
+              >
+                {showCommunity ? "بستن نظر جمع" : "دیدن نظر جمع"}
+              </button>
+            }
+          />
+          {!signedIn && !authLoading && !runDone && (
+            <div className="mt-8 flex flex-col items-center gap-2 text-center">
+              <button type="button" onClick={openLoginModal} className="btn-primary text-sm hover:opacity-90">ورود</button>
+              <p className="text-xs text-muted">برای ثبت انتخاب‌هایت در نتیجهٔ نبرد باید وارد شوی.</p>
+            </div>
+          )}
+          {runDone && showCommunity && <CommunityResults battle={battle} mine={myChampion} />}
         </section>
       ) : battle.status === "draft" ? (
         <section className="mt-8 grid grid-cols-4 gap-3 sm:grid-cols-6 md:grid-cols-8">
