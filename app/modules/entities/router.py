@@ -54,7 +54,7 @@ async def entities_sitemap_counts(db: AsyncSession = Depends(get_read_db)):
     # The person count (EXISTS over relationships) takes seconds, and a
     # sitemap that is a day behind is harmless, so serve stale and refresh.
     data = await cached(
-        ("sitemap-counts",), settings.cache_ttl_sitemap, load, stale_for=settings.cache_ttl_sitemap
+        ("sitemap-counts-v2",), settings.cache_ttl_sitemap, load, stale_for=settings.cache_ttl_sitemap
     )
     return envelope(data=data)
 

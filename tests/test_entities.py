@@ -241,3 +241,57 @@ async def test_card_queries_load_only_needed_columns(db_session):
     people, total = await repo.list_people(1, 10, "all", "works")
     assert total == 1 and people[0][0].slug == "some-person" and people[0][1] == 1
     assert "external_id" in inspect(people[0][0]).unloaded
+
+
+async def test_person_sitemap_matches_metadata_policy(client, db_session):
+    """Count and all paginated URLs agree with the person's displayed robots policy."""
+    from app.modules.entities.models import Entity, RelationshipEdge
+
+    people = {
+        "bio-only": {"biography": "A verified biography."},
+        "whitespace": {"biography": " \t\n\u00a0\ufeff"},
+        "one-work": {},
+        "two-works-multiple-roles": {},
+        "three-works": {},
+        "unrelated-edge": {},
+        "music-credits": {},
+        "bio-and-one-work": {"biography": "Biography"},
+    }
+    nodes = {
+        slug: Entity(entity_type="person", title=slug, slug=slug, attributes=attrs)
+        for slug, attrs in people.items()
+    }
+    works = [
+        Entity(entity_type=t, title=f"test-work-{i}", slug=f"test-work-{i}", attributes={})
+        for i, t in enumerate(["movie", "tv_series", "movie", "track"])
+    ]
+    db_session.add_all([*nodes.values(), *works])
+    await db_session.flush()
+
+    def credit(i, person, role):
+        return RelationshipEdge(from_entity_id=works[i].id, to_entity_id=nodes[person].id, relation_type=role)
+
+    db_session.add_all([
+        credit(0, "one-work", "acted_in"),
+        credit(0, "two-works-multiple-roles", "acted_in"),
+        credit(0, "two-works-multiple-roles", "directed_by"),
+        credit(1, "two-works-multiple-roles", "creator"),
+        credit(0, "three-works", "acted_in"),
+        credit(1, "three-works", "creator"),
+        credit(2, "three-works", "directed_by"),
+        credit(2, "unrelated-edge", "related_to"),
+        credit(3, "music-credits", "performed_by"),
+        credit(1, "bio-and-one-work", "acted_in"),
+    ])
+    await db_session.commit()
+    repo = EntityRepository(db_session)
+    counts = await repo.sitemap_counts(("person",))
+    pages = []
+    for offset in range(0, counts["person"], 2):
+        pages.extend(await repo.sitemap_entries("person", offset, 2))
+    assert counts["person"] == 3
+    assert {slug for slug, _ in pages} == {"bio-only", "three-works", "bio-and-one-work"}
+    assert len(pages) == len(set(slug for slug, _ in pages)) == 3
+    response = await client.get("/api/v1/sitemap/entities", params={"type": "person"})
+    assert response.status_code == 200
+    assert {item["slug"] for item in response.json()["data"]} == {"bio-only", "three-works", "bio-and-one-work"}
