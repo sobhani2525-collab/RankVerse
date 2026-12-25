@@ -27,6 +27,7 @@ import { displayTitle, distinctFa } from "@/lib/title";
 import { toFaDigits } from "@/lib/format-number";
 import { MovieListItem } from "@/lib/types";
 import EntityExtras from "@/components/entities/entity-extras";
+import SeoRecoveryGuide from "@/components/entities/seo-recovery-guide";
 import JsonLd from "@/components/JsonLd";
 import { movieJsonLd, movieMetadata } from "@/lib/seo";
 
@@ -198,6 +199,8 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
           <WatchLinks links={movie.watch_links ?? []} entityId={movie.id} entityType="movie" />
         </div>
       </div>
+
+      <SeoRecoveryGuide movie={movie} directorWorks={directorWorks} />
 
       <div className="mt-16">
         <EntityGraphWithSidebar
