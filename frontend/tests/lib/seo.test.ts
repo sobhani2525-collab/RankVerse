@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movieJsonLd, movieMetadata } from "@/lib/seo";
+import { movieJsonLd, movieMetadata, personMetadata } from "@/lib/seo";
 import type { MovieDetail } from "@/lib/types";
 
 const person = (title: string, title_fa: string | null = null) => ({ id: title, slug: title.toLowerCase(), title, title_fa });
@@ -52,5 +52,20 @@ describe("movieJsonLd", () => {
   it("omits the rating block when nobody has voted", () => {
     const item = graph(movie({ computed_score: null, total_votes: 0 }))[0];
     expect(item).not.toHaveProperty("aggregateRating");
+  });
+});
+
+describe("person sitemap policy parity", () => {
+  const who = (biography: string | null, directed: string[], created: string[], acted_in: string[]) =>
+    ({ id: "p", slug: "p", title: "Test", biography,
+      directed: directed.map(id => ({ id })), created: created.map(id => ({ id })),
+      acted_in: acted_in.map(id => ({ id })) }) as unknown as import("@/lib/types").PersonDetail;
+  it("allows biography-only people and people with 3 distinct works", () => {
+    expect(personMetadata(who("bio", [], [], []), "/person/p").robots).toMatchObject({ index: true });
+    expect(personMetadata(who(null, ["1"], ["2"], ["3"]), "/person/p").robots).toMatchObject({ index: true });
+  });
+  it("rejects whitespace biographies and multiple roles on the same work", () => {
+    expect(personMetadata(who(" \t\n\u00a0\ufeff", [], [], []), "/person/p").robots).toMatchObject({ index: false });
+    expect(personMetadata(who(null, ["1"], ["2"], ["1"]), "/person/p").robots).toMatchObject({ index: false });
   });
 });

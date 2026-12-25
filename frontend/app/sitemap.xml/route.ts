@@ -13,7 +13,8 @@ export async function GET() {
       for (let i = 1; i <= chunks; i++) files.push(`${type}-${i}.xml`);
     }
   } catch {
-    // API down: still serve the static part.
+    // Do not cache a valid-looking sitemap that silently drops all entity chunks.
+    return new Response("Sitemap temporarily unavailable", { status: 503, headers: { "Retry-After": "300", "Cache-Control": "no-store" } });
   }
   return xmlResponse(sitemapIndex(files));
 }

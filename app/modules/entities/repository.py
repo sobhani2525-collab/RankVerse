@@ -848,17 +848,42 @@ class EntityRepository:
     # --- Sitemap ---
 
     @staticmethod
+    def person_has_credits():
+        """Any actual incoming work credit (for the admin coverage metric)."""
+        return select(RelationshipEdge.from_entity_id).where(
+            RelationshipEdge.to_entity_id == Entity.id,
+            RelationshipEdge.relation_type.in_(("directed_by", "creator", "acted_in", "performed_by")),
+        ).correlate(Entity).exists()
+
+    @staticmethod
     def _sitemap_filter(entity_type: str):
-        """Persons with no credits at all are thin pages the frontend noindexes; keep them out."""
+        """Include only canonical entities eligible under the page metadata policy.
+
+        Match frontend/lib/seo.ts personMetadata: a non-blank biography OR
+        at least three distinct incoming directed/created/acted-in works.
+        A single title with two roles is one work; unrelated graph edges and
+        performed_by do not count toward this policy. The existing incoming
+        relationship index supports this correlated query.
+        """
         cond = Entity.entity_type == entity_type
         if entity_type == "person":
-            cond = and_(
-                cond,
-                or_(
-                    select(RelationshipEdge.id).where(RelationshipEdge.to_entity_id == Entity.id).exists(),
-                    select(RelationshipEdge.id).where(RelationshipEdge.from_entity_id == Entity.id).exists(),
-                ),
+            # Use ECMAScript String.trim's whitespace set, including NBSP,
+            # tabs and line separators, so SQL and browser agree.
+            trim_chars = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+            biography = func.btrim(func.coalesce(Entity.attributes["biography"].astext, ""), trim_chars)
+            three_distinct_works = (
+                select(RelationshipEdge.from_entity_id)
+                .where(
+                    RelationshipEdge.to_entity_id == Entity.id,
+                    RelationshipEdge.relation_type.in_(("directed_by", "creator", "acted_in")),
+                )
+                .distinct()
+                .offset(2)
+                .limit(1)
+                .correlate(Entity)
+                .exists()
             )
+            cond = and_(cond, or_(biography != "", three_distinct_works))
         return cond
 
     async def sitemap_counts(self, entity_types: tuple[str, ...]) -> dict[str, int]:

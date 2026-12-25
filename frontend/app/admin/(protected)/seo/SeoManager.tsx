@@ -301,7 +301,7 @@ export function SeoManager() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <StatCard label="فیلم‌ها" value={sm?.movie ?? null} />
             <StatCard label="سریال‌ها" value={sm?.tv_series ?? null} />
-            <StatCard label="افراد" value={sm?.person ?? null} hint={d ? `${fa(d.people.without_credits)} نفر بدون اثر بیرون مانده‌اند` : undefined} />
+            <StatCard label="افراد" value={sm?.person ?? null} hint={d ? `${fa(d.people.total - d.sitemap.person)} نفر با سیاست noindex بیرون مانده‌اند` : undefined} />
             <StatCard label="ژانرها" value={sm?.genre ?? null} />
             <StatCard label="فهرست‌ها" value={sm?.lists ?? null} href="/admin/lists" hint="عمومی، غیرخالی، پنهان‌نشده" />
           </div>
@@ -326,7 +326,7 @@ export function SeoManager() {
                   hint="صفحهٔ فرد بدون زندگی‌نامه و با کمتر از ۳ اثر noindex می‌شود."
                 />
                 <Coverage label="زندگی‌نامهٔ فارسی" missing={d.people.missing_biography + d.people.english_biography} total={d.people.total} />
-                <Coverage label="حداقل یک اثر" missing={d.people.without_credits} total={d.people.total} hint="افراد بدون اثر در نقشهٔ سایت نیستند." />
+                <Coverage label="حداقل یک اثر" missing={d.people.without_credits} total={d.people.total} hint="شمار افراد دارای حداقل یک اثر؛ مستقل از سیاست ایندکس." />
               </ul>
             </Panel>
           </div>

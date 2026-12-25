@@ -14,7 +14,7 @@ from app.modules.lists.models import UserList, UserListItem
 # The person sitemap filter (EXISTS over relationships) takes seconds on the full
 # catalog, and none of these numbers move fast.
 STATS_TTL_SECONDS = 600
-STATS_CACHE_KEY = "admin:seo:overview"
+STATS_CACHE_KEY = "admin:seo:overview:v2"
 GAP_LIMIT = 15
 
 PERSIAN_LETTER = "[؀-ۿ]"
@@ -103,6 +103,7 @@ class AdminSeoService:
         people = await self._one(
             select(
                 func.count().label("total"),
+                func.count().filter(not_(repo.person_has_credits())).label("without_credits"),
                 func.count().filter(_blank("biography")).label("missing_biography"),
                 func.count().filter(
                     and_(not_(_blank("biography")), not_(_attr("biography").op("~")(PERSIAN_LETTER)))
@@ -125,7 +126,7 @@ class AdminSeoService:
             movies=await self._title_content("movie"),
             tv_series=await self._title_content("tv_series"),
             people=SeoPeopleContent(
-                total=people["total"], without_credits=people["total"] - sitemap_counts["person"],
+                total=people["total"], without_credits=people["without_credits"],
                 missing_biography=people["missing_biography"], english_biography=people["english_biography"],
             ),
             lists=SeoLists(**lists),
