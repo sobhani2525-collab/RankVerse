@@ -14,7 +14,7 @@
   scrollbar-width: none;
 }
 .card {
-  flex: 0 0 29%;
+  flex: 0 0 min(44%, 180px);
   scroll-snap-align: start;
 }
 .poster {

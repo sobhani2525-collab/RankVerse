@@ -9,13 +9,15 @@ import styles from "./Radar.module.css";
 
 const format = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1, useGrouping: false });
 
-function Poster({ movie, placement }: { movie: RadarMovie; placement: string }) {
+function Poster({ movie, placement }: { movie: RadarMovie; placement: "hero" | "all" }) {
   const href = `/movies/${movie.slug}`;
   return (
     <Link href={href} prefetch={false} aria-label={movie.title} className={styles.poster}
       onClick={() => trackDiscovery("Radar movie clicked", { destination: href, placement })}>
       <Image src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt="" fill
-        sizes="(min-width: 1024px) 140px, (min-width: 640px) 165px, 28vw" />
+        sizes={placement === "hero"
+          ? "(min-width: 1024px) 140px, (min-width: 410px) 180px, 44vw"
+          : "(min-width: 640px) 152px, 46vw"} />
       <span className={styles.caption}>
         <strong className="line-clamp-2" dir="auto">{movie.title}</strong>
         <span className="flex items-center justify-between gap-1 text-gold">

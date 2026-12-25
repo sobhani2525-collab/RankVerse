@@ -57,7 +57,7 @@ export default function HomePage() {
     <main className="bg-[#0b0d1c]">
       <HomePicksProvider>
         <HomeDiscovery>
-          <Suspense fallback={<div aria-hidden className="h-[min(42vw,250px)] lg:hidden" />}>
+          <Suspense fallback={<div aria-hidden className="h-[min(calc(66vw_+_12px),320px)] lg:hidden" />}>
             <HomeRadar />
           </Suspense>
         </HomeDiscovery>
