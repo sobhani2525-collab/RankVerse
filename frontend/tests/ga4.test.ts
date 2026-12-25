@@ -17,24 +17,24 @@ it("gates the tag on consent, deduplicates page views and sanitizes navigation d
   const campaign = campaignQuery(location.search);
   expect(campaign).toBe("utm_source=instagram&utm_medium=social&utm_campaign=bio");
 
-  syncAnalytics(false, "/", campaign);
+  syncAnalytics("declined", "/", campaign);
   trackAnalytics("sign_up", { method: "email" });
   expect(tag).not.toHaveBeenCalled();
   expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
 
-  syncAnalytics(true, "/", campaign);
-  syncAnalytics(true, "/", campaign);
+  syncAnalytics("accepted", "/", campaign);
+  syncAnalytics("accepted", "/", campaign);
   window.history.replaceState(null, "", "/?q=a-private-search");
-  syncAnalytics(true, "/", campaign);
+  syncAnalytics("accepted", "/", campaign);
   trackAnalytics("sign_up", { method: "email" });
   window.history.pushState(null, "", "/lists/private-user-title");
-  syncAnalytics(true, location.pathname, campaign);
+  syncAnalytics("accepted", location.pathname, campaign);
   window.history.pushState(null, "", "/lists/another-title");
-  syncAnalytics(true, location.pathname, campaign);
+  syncAnalytics("accepted", location.pathname, campaign);
   window.history.pushState(null, "", "/reset-password?token=private-token");
-  syncAnalytics(true, location.pathname, campaign);
+  syncAnalytics("accepted", location.pathname, campaign);
   trackAnalytics("list_create");
-  syncAnalytics(false, location.pathname, campaign);
+  syncAnalytics("declined", location.pathname, campaign);
 
   const events = tag.mock.calls.filter(([kind]) => kind === "event");
   expect(events.map(([, event]) => event)).toEqual(["page_view", "sign_up", "page_view", "page_view"]);
@@ -59,12 +59,12 @@ it.each([
   vi.stubGlobal("gtag", tag);
   const campaign = "utm_source=instagram&utm_medium=social&utm_campaign=bio";
 
-  syncAnalytics(false, "/", campaign);
+  syncAnalytics("declined", "/", campaign);
   expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
-  syncAnalytics(true, "/", campaign);
-  syncAnalytics(true, "/", campaign);
+  syncAnalytics("accepted", "/", campaign);
+  syncAnalytics("accepted", "/", campaign);
   window.history.pushState(null, "", "/lists?email=private");
-  syncAnalytics(true, location.pathname, campaign);
+  syncAnalytics("accepted", location.pathname, campaign);
 
   expect(document.querySelector<HTMLScriptElement>('script[src*="googletagmanager"]')?.src)
     .toBe(`https://www.googletagmanager.com/${loader}`);
@@ -91,10 +91,10 @@ it("reports title views and provider clicks by entity ID after consent", async (
   const click = { entity_id: "series-id", entity_type: "tv_series", provider: "filimo" } as const;
 
   try {
-    syncAnalytics(false, location.pathname, "");
+    syncAnalytics("declined", location.pathname, "");
     trackAnalytics("watch_provider_click", click);
     expect(tag).not.toHaveBeenCalled();
-    syncAnalytics(true, location.pathname, "");
+    syncAnalytics("accepted", location.pathname, "");
     trackAnalytics("watch_provider_click", click);
     expect(tag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({
       page_location: location.origin + "/tv-series/detail",
@@ -106,4 +106,57 @@ it("reports title views and provider clicks by entity ID after consent", async (
   } finally {
     main.remove();
   }
+});
+
+it("uses cookieless page views without granting consent or emitting detailed events", async () => {
+  vi.resetModules();
+  vi.stubEnv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-6NWFR3VKQP");
+  vi.stubEnv("NEXT_PUBLIC_GA_CONTAINER_ID", "GTM-WWQDDDL8");
+  const { syncAnalytics, trackAnalytics, consentKey } = await import("../lib/ga4");
+  const tag = vi.fn();
+  vi.stubGlobal("gtag", tag);
+  localStorage.removeItem(consentKey);
+  window.history.replaceState(null, "", "/movies/example-title?email=private");
+  const main = document.createElement("main");
+  main.dataset.analyticsTitleId = "movie-id";
+  document.body.append(main);
+  try {
+    syncAnalytics(null, location.pathname, "utm_source=instagram");
+    syncAnalytics(null, location.pathname, "utm_source=instagram");
+    trackAnalytics("watch_provider_click", { entity_id: "movie-id", entity_type: "movie", provider: "test" });
+    expect(tag.mock.calls[0]).toEqual(["consent", "default", {
+      analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+    }]);
+    expect(tag.mock.calls.filter(([command]) => command === "event")).toHaveLength(1);
+    expect(JSON.stringify(tag.mock.calls)).not.toMatch(/granted|movie-id|example-title|email=private/);
+    expect(localStorage.getItem(consentKey)).toBeNull();
+    expect(document.querySelector<HTMLScriptElement>('script[src*="googletagmanager"]')?.src)
+      .toBe("https://www.googletagmanager.com/gtag/js?id=G-6NWFR3VKQP");
+    syncAnalytics("accepted", location.pathname, "");
+    expect(tag).toHaveBeenLastCalledWith("consent", "update", expect.objectContaining({ analytics_storage: "granted" }));
+    expect(tag.mock.calls.filter(([command, event]) => command === "event" && event === "page_view")).toHaveLength(1);
+    trackAnalytics("sign_up", { method: "email" });
+    expect(tag).toHaveBeenLastCalledWith("event", "sign_up", expect.any(Object));
+    syncAnalytics("declined", location.pathname, "");
+    expect(tag).toHaveBeenLastCalledWith("consent", "update", expect.objectContaining({ analytics_storage: "denied" }));
+    const count = tag.mock.calls.length;
+    trackAnalytics("sign_up", { method: "email" });
+    syncAnalytics("declined", "/lists", "");
+    expect(tag.mock.calls).toHaveLength(count);
+    expect(window["ga-disable-G-6NWFR3VKQP"]).toBe(true);
+    expect(document.querySelectorAll('script[src*="googletagmanager"]')).toHaveLength(1);
+  } finally { main.remove(); }
+});
+
+it.each([{ doNotTrack: "1" }, { globalPrivacyControl: true }])("honors browser opt-out %j even if accepted", async (privacy) => {
+  vi.resetModules();
+  vi.stubEnv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-6NWFR3VKQP");
+  vi.stubGlobal("navigator", privacy);
+  const { syncAnalytics } = await import("../lib/ga4");
+  const tag = vi.fn();
+  vi.stubGlobal("gtag", tag);
+  syncAnalytics(null, "/", "");
+  syncAnalytics("accepted", "/", "");
+  expect(tag).not.toHaveBeenCalled();
+  expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
 });

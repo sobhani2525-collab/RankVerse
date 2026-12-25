@@ -1,6 +1,7 @@
 export const measurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
 export const gaConfigured = /^G-[A-Z0-9]+$/.test(measurementId ?? "");
 export const consentKey = "cinemagozin.analytics-consent";
+export type AnalyticsConsent = "accepted" | "declined" | null;
 const configuredContainerId = process.env.NEXT_PUBLIC_GA_CONTAINER_ID?.trim();
 const localPreviewId = process.env.NODE_ENV === "development"
   ? process.env.NEXT_PUBLIC_GA_PREVIEW_CONTAINER_ID?.trim()
@@ -41,6 +42,11 @@ const advertisingConsent = { ad_storage: "denied", ad_user_data: "denied", ad_pe
 let active = false;
 let initialized = false;
 let consentGranted = false;
+let usingContainer = false;
+
+export function browserOptsOut(): boolean {
+  return navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
+}
 let lastPath: string | undefined;
 let lastLocation: string | undefined;
 
@@ -72,25 +78,31 @@ function externalReferrer(): string {
   }
 }
 
-export function syncAnalytics(allowed: boolean, path: string, campaign: string) {
+export function syncAnalytics(consent: AnalyticsConsent, path: string, campaign: string) {
   if (!gaConfigured) return;
   const browser = window;
   const page = analyticsPath(path);
-  const enabled = allowed && navigator.doNotTrack !== "1" && page !== null;
+  const optedOut = browserOptsOut();
+  const granted = consent === "accepted" && !optedOut;
+  const enabled = consent !== "declined" && !optedOut && page !== null;
   const disableKey = `ga-disable-${measurementId}` as const;
-  browser[disableKey] = !enabled;
+
+  // Explicit refusal (including an existing saved choice) and browser-level
+  // opt-outs always stop measurement. No choice is not a grant.
   if (!enabled) {
-    if (consentGranted && !allowed) {
+    if (consentGranted && !granted) {
       browser.gtag?.("consent", "update", { ...advertisingConsent, analytics_storage: "denied" });
       consentGranted = false;
     }
+    browser[disableKey] = true;
     active = false;
     lastPath = undefined;
     lastLocation = undefined;
     return;
   }
 
-  if (active && lastPath === path) return;
+  browser[disableKey] = false;
+  const samePage = active && lastPath === path;
   const pageLocation = location.origin + page + (!initialized && campaign ? `?${campaign}` : "");
   const context = {
     page_location: pageLocation,
@@ -103,9 +115,12 @@ export function syncAnalytics(allowed: boolean, path: string, campaign: string) 
     browser.dataLayer ??= [];
     browser.gtag ??= function () { browser.dataLayer!.push(arguments); };
     browser.gtag("consent", "default", { ...advertisingConsent, analytics_storage: "denied" });
-    browser.gtag("consent", "update", { ...advertisingConsent, analytics_storage: "granted" });
-    if (containerId) {
-      // The container may initialize independently of the inline config.
+    if (granted) browser.gtag("consent", "update", { ...advertisingConsent, analytics_storage: "granted" });
+    // Before opt-in use only the consent-aware Google tag. Do not initialize a
+    // separate GTM container with potentially unrelated tags without consent.
+    // Once loaded, keep a single loader for this document to avoid duplicates.
+    usingContainer = Boolean(granted && containerId);
+    if (usingContainer) {
       browser.gtag("set", {
         ...context, allow_google_signals: false, allow_ad_personalization_signals: false,
       });
@@ -117,22 +132,30 @@ export function syncAnalytics(allowed: boolean, path: string, campaign: string) 
     const script = document.createElement("script");
     script.async = true;
     script.referrerPolicy = "no-referrer";
-    script.src = containerId
+    script.src = usingContainer
       ? `https://www.googletagmanager.com/gtm.js?id=${containerId}`
       : `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
     document.head.append(script);
     initialized = true;
   } else {
-    if (!consentGranted) browser.gtag?.("consent", "update", { ...advertisingConsent, analytics_storage: "granted" });
-    if (containerId) browser.gtag?.("set", context);
+    if (consentGranted !== granted) {
+      browser.gtag?.("consent", "update", { ...advertisingConsent, analytics_storage: granted ? "granted" : "denied" });
+    }
+    if (samePage) {
+      consentGranted = granted;
+      return;
+    }
+    if (usingContainer) browser.gtag?.("set", context);
     else browser.gtag?.("config", measurementId, { ...context, update: true });
   }
 
   active = true;
-  consentGranted = true;
+  consentGranted = granted;
   lastPath = path;
   lastLocation = location.origin + page;
-  const titleId = /^\/(movies|tv-series)\/detail$/.test(page)
+  // Limit unchosen visits to cookieless page-level measurement. Only after
+  // actual opt-in attach detailed title identifiers and interaction events.
+  const titleId = granted && /^\/(movies|tv-series)\/detail$/.test(page)
     ? document.querySelector<HTMLElement>("main[data-analytics-title-id]")?.dataset.analyticsTitleId
     : undefined;
   browser.gtag?.("event", "page_view", {
@@ -141,7 +164,7 @@ export function syncAnalytics(allowed: boolean, path: string, campaign: string) 
 }
 
 export function trackAnalytics(...[event, parameters]: AnalyticsEvent) {
-  if (typeof window === "undefined" || !active || location.pathname !== lastPath) return;
+  if (typeof window === "undefined" || !active || !consentGranted || browserOptsOut() || location.pathname !== lastPath) return;
   try {
     window.gtag?.("event", event, { ...parameters, send_to: measurementId });
   } catch {

@@ -4,19 +4,17 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { analyticsPath, campaignQuery, consentKey, syncAnalytics } from "@/lib/ga4";
-
-type Consent = "accepted" | "declined" | null;
+import { analyticsPath, browserOptsOut, campaignQuery, consentKey, syncAnalytics, type AnalyticsConsent } from "@/lib/ga4";
 
 export default function GoogleAnalytics() {
   const path = usePathname();
-  const [consent, setConsent] = useState<Consent>(null);
+  const [consent, setConsent] = useState<AnalyticsConsent>(null);
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState(false);
   const campaign = useRef("");
 
   useEffect(() => {
-    if (navigator.doNotTrack === "1") return;
+    if (browserOptsOut()) return;
     if (analyticsPath(location.pathname)) campaign.current = campaignQuery(location.search);
     function update(value: string | null) {
       setConsent(value === "accepted" || value === "declined" ? value : null);
@@ -25,7 +23,7 @@ export default function GoogleAnalytics() {
     setReady(true);
     function onStorage(event: StorageEvent) {
       if (event.key === consentKey || event.key === null) {
-        if (event.newValue !== "accepted") campaign.current = "";
+        if (event.newValue === "declined") campaign.current = "";
         update(event.newValue);
       }
     }
@@ -34,36 +32,42 @@ export default function GoogleAnalytics() {
   }, []);
 
   useEffect(() => {
-    if (ready && path) syncAnalytics(consent === "accepted", path, campaign.current);
+    if (ready && path) syncAnalytics(consent, path, campaign.current);
   }, [consent, path, ready]);
 
-  function choose(value: Exclude<Consent, null>) {
+  function choose(value: Exclude<AnalyticsConsent, null>) {
     if (value === "declined") campaign.current = "";
-    if (path) syncAnalytics(value === "accepted", path, campaign.current);
+    if (path) syncAnalytics(value, path, campaign.current);
     setConsent(value);
     setEditing(false);
     try { localStorage.setItem(consentKey, value); } catch { /* Session-only choice. */ }
   }
 
-  if (!ready || !path || !analyticsPath(path)) return null;
+  if (!ready || !path || path.startsWith("/admin")) return null;
+  const slot = document.getElementById("analytics-settings-slot");
+  if (!slot) return null;
 
-  if (consent && !editing) {
-    const slot = document.getElementById("analytics-settings-slot");
-    return slot ? createPortal(
-      <button type="button" className="text-muted hover:text-gold" onClick={() => setEditing(true)}>
+  return createPortal(
+    <span className="relative inline-flex flex-col items-start gap-2">
+      <button type="button" className="text-muted hover:text-gold" aria-expanded={editing}
+        aria-controls="analytics-settings-panel" onClick={() => setEditing((value) => !value)}>
         تنظیمات آمار بازدید
-      </button>,
-      slot,
-    ) : null;
-  }
-
-  return (
-    <aside aria-label="آمار بازدید" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-lg rounded-xl border border-border bg-surface2 p-4 text-sm text-ink shadow-xl">
-      <p>با اجازهٔ تو، از گوگل آنالیتیکس برای سنجش بازدید و استفاده از امکانات سایت استفاده می‌کنیم. <Link href="/privacy" className="underline">حریم خصوصی</Link></p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={() => choose("declined")}>رد آمار بازدید</button>
-        <button type="button" className="rounded-lg bg-gold px-4 py-2 font-bold text-bg" onClick={() => choose("accepted")}>پذیرش آمار بازدید</button>
-      </div>
-    </aside>
+      </button>
+      {editing && (
+        <span id="analytics-settings-panel" role="group" aria-label="آمار بازدید"
+          className="w-full max-w-sm rounded-xl border border-border bg-surface2 p-3 text-sm text-ink">
+          <span className="block leading-7">
+            {consent === "accepted" ? "آمار بازدید با اجازهٔ تو فعال است." : consent === "declined" ? "آمار بازدید غیرفعال است." : "در حالت پیش‌فرض فقط آمار کلی بازدید بدون کوکی ارسال می‌شود."}
+            {" "}می‌توانی آمار دقیق‌تر با کوکی را فعال کنی یا ارسال آمار را متوقف کنی.{" "}
+            <Link href="/privacy" className="underline">حریم خصوصی</Link>
+          </span>
+          <span className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => choose("declined")}>رد آمار بازدید</button>
+            <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => choose("accepted")}>پذیرش آمار بازدید</button>
+          </span>
+        </span>
+      )}
+    </span>,
+    slot,
   );
 }
