@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ShareSource,
@@ -26,6 +27,7 @@ interface Props {
   /** "icon" = the round/square icon button; "button" = a labelled primary button. */
   variant?: "icon" | "button";
   label?: string;
+  modal?: boolean;
 }
 
 /**
@@ -33,11 +35,12 @@ interface Props {
  * there is one, which is how Instagram stories/Telegram/WhatsApp get it); other
  * devices get a popover with Telegram / WhatsApp / Eitaa / Instagram / copy.
  */
-export default function ShareMenu({ url, title, text, getImage, size = 44, shape = "circle", variant = "icon", label = "اشتراک‌گذاری" }: Props) {
+export default function ShareMenu({ url, title, text, getImage, size = 44, shape = "circle", variant = "icon", modal = false, label = "اشتراک‌گذاری" }: Props) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Open upward when the popover would run off the bottom of the viewport.
   const [up, setUp] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -73,6 +76,19 @@ export default function ShareMenu({ url, title, text, getImage, size = 44, shape
   }, [open]);
 
   useEffect(() => {
+    if (modal) {
+      if (!open) return;
+      const dialog = dialogRef.current!;
+      const overflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      if (dialog.showModal) dialog.showModal();
+      else dialog.setAttribute("open", "");
+      return () => {
+        dialog.close?.();
+        document.body.style.overflow = overflow;
+        triggerRef.current?.focus();
+      };
+    }
     if (!open) return;
     function onPointer(e: PointerEvent) {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
@@ -90,20 +106,21 @@ export default function ShareMenu({ url, title, text, getImage, size = 44, shape
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, modal]);
 
-  async function onTrigger() {
-    if (open) {
+  async function onTrigger(native = false) {
+    if (open && !native) {
       setOpen(false);
       return;
     }
-    if (prefersNativeShare()) {
+    if ((!modal || native) && prefersNativeShare()) {
       const blob = await prepareImage();
       const file = blob ? new File([blob], STORY_FILENAME, { type: "image/png" }) : null;
       const data: ShareData = { title, text, url: withShareParams(url, "native") };
       if (file && canShareFile(file)) data.files = [file];
       try {
         await navigator.share(data);
+        setOpen(false);
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return; // user closed the sheet
@@ -116,7 +133,7 @@ export default function ShareMenu({ url, title, text, getImage, size = 44, shape
   async function copy() {
     const ok = await copyText(withShareParams(url, "copy"));
     flash(ok ? "لینک کپی شد" : "کپی لینک ممکن نشد");
-    setOpen(false);
+    if (!modal) setOpen(false);
   }
 
   async function saveStory() {
@@ -127,13 +144,35 @@ export default function ShareMenu({ url, title, text, getImage, size = 44, shape
     }
     downloadBlob(blob, STORY_FILENAME);
     flash("تصویر ذخیره شد؛ آن را در استوری اینستاگرام بگذار");
-    setOpen(false);
+    if (!modal) setOpen(false);
   }
 
   const link = (src: ShareSource, build: (u: string, t: string) => string) => build(withShareParams(url, src), text);
 
-  const itemCls =
+  const itemCls = modal ? "flex min-h-11 w-full items-center rounded-xl bg-white/5 px-4 text-sm font-bold text-ink transition hover:bg-violet-light/15 focus-visible:outline-gold" :
     "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-[13px] text-ink-dim transition hover:bg-surface2 hover:text-teal focus-visible:bg-surface2 focus-visible:outline-none";
+
+  const options = (
+    <>
+      <a role={modal ? undefined : "menuitem"} aria-label="اشتراک در تلگرام" className={itemCls} href={link("telegram", telegramShareUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+        تلگرام
+      </a>
+      <a role={modal ? undefined : "menuitem"} aria-label="اشتراک در واتس‌اپ" className={itemCls} href={link("whatsapp", whatsappShareUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+        واتس‌اپ
+      </a>
+      <a role={modal ? undefined : "menuitem"} aria-label="اشتراک در ایتا" className={itemCls} href={link("eitaa", eitaaShareUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+        ایتا
+      </a>
+      {getImage && (
+        <button type="button" role={modal ? undefined : "menuitem"} aria-label="ذخیرهٔ تصویر برای استوری اینستاگرام" className={itemCls} onClick={saveStory}>
+          ذخیرهٔ تصویر برای استوری اینستاگرام
+        </button>
+      )}
+      <button type="button" role={modal ? undefined : "menuitem"} aria-label="کپی لینک" className={itemCls} onClick={copy}>
+        کپی لینک
+      </button>
+    </>
+  );
 
   const iconSize = variant === "icon" ? size * 0.4 : 16;
 
@@ -143,10 +182,10 @@ export default function ShareMenu({ url, title, text, getImage, size = 44, shape
         ref={triggerRef}
         type="button"
         aria-label={label}
-        aria-haspopup="menu"
+        aria-haspopup={modal ? "dialog" : "menu"}
         aria-expanded={open}
         onPointerDown={getImage ? () => void prepareImage() : undefined}
-        onClick={onTrigger}
+        onClick={() => void onTrigger()}
         style={variant === "icon" ? { width: size, height: size } : undefined}
         className={
           variant === "icon"
@@ -168,29 +207,33 @@ export default function ShareMenu({ url, title, text, getImage, size = 44, shape
         {variant === "button" && label}
       </button>
 
-      {open && (
+      {open && modal && createPortal(
+        <dialog ref={dialogRef} dir="rtl" aria-label={label}
+          onCancel={() => setOpen(false)}
+          onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
+          className="fixed inset-0 m-auto max-h-[85dvh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-violet-light/30 bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+          <div className="grid gap-2 p-5 text-right">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold">{label}</h2>
+              <button type="button" aria-label="بستن" className="h-10 w-10 rounded-full text-2xl hover:bg-white/10" onClick={() => setOpen(false)}>×</button>
+            </div>
+            <p className="mb-2 text-sm text-gold">{title}</p>
+            {options}
+            {prefersNativeShare() && (
+              <button type="button" className={itemCls} onClick={() => void onTrigger(true)}>اشتراک با برنامه‌های دیگر</button>
+            )}
+            {notice && <p role="status" className="text-sm text-teal">{notice}</p>}
+          </div>
+        </dialog>, document.body
+      )}
+
+      {open && !modal && (
         <div ref={popRef} role="menu" dir="rtl" className={`absolute end-0 z-50 w-[min(15rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-1.5 text-right shadow-xl ${up ? "bottom-full mb-2" : "top-full mt-2"}`}>
-          <a role="menuitem" aria-label="اشتراک در تلگرام" className={itemCls} href={link("telegram", telegramShareUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
-            تلگرام
-          </a>
-          <a role="menuitem" aria-label="اشتراک در واتس‌اپ" className={itemCls} href={link("whatsapp", whatsappShareUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
-            واتس‌اپ
-          </a>
-          <a role="menuitem" aria-label="اشتراک در ایتا" className={itemCls} href={link("eitaa", eitaaShareUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
-            ایتا
-          </a>
-          {getImage && (
-            <button type="button" role="menuitem" aria-label="ذخیرهٔ تصویر برای استوری اینستاگرام" className={itemCls} onClick={saveStory}>
-              ذخیرهٔ تصویر برای استوری اینستاگرام
-            </button>
-          )}
-          <button type="button" role="menuitem" aria-label="کپی لینک" className={itemCls} onClick={copy}>
-            کپی لینک
-          </button>
+          {options}
         </div>
       )}
 
-      {notice && (
+      {!modal && notice && (
         <span role="status" className="absolute end-0 top-full z-50 mt-2 whitespace-nowrap rounded-md border border-border bg-surface2 px-2 py-1 text-[11px] text-teal shadow">
           {notice}
         </span>

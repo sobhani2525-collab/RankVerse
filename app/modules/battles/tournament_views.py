@@ -183,6 +183,9 @@ async def battle_detail(db: AsyncSession, battle: Battle, viewer_id: uuid.UUID |
         # the owner and a finished battle see them straight away.
         show = my_picks > 0 or data["is_owner"] or battle.status in ("completed", "archived")
         board = await pool.leaderboard(db, battle.id) if show else None
+        data["players_count"] = await db.scalar(
+            select(func.count(func.distinct(BattlePick.user_id))).where(BattlePick.battle_id == battle.id)
+        )
         data["total_picks"] = total_picks
         data["my_pick_count"] = my_picks
         data["leaderboard"] = (

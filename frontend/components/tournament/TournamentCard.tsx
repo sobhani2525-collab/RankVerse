@@ -3,7 +3,7 @@ import { AuthorAvatar } from "@/components/lists/list-card";
 import { avatarByKey } from "@/lib/avatars";
 import { toFaDigits } from "@/lib/format-number";
 import { displayTitle } from "@/lib/title";
-import { ENTITY_TYPE_LABELS, STATUS_LABELS, TournamentSummary, tournamentHref } from "@/lib/tournament";
+import { STATUS_LABELS, TournamentSummary, tournamentHref } from "@/lib/tournament";
 import Poster from "./Poster";
 import { SwordsIcon } from "@/components/list-detail/icons";
 
@@ -51,10 +51,10 @@ function Half({ entity, side, tone }: { entity?: TournamentSummary["preview"] ex
       <div className={`absolute inset-0 mix-blend-soft-light ${tone}`} />
       <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/20 to-transparent" />
       {entity && (
-        <span
+        <span title={entity.title}
           className={`absolute bottom-3 line-clamp-2 w-[58%] text-[13px] font-bold leading-5 text-ink [text-shadow:0_1px_8px_rgba(0,0,0,0.8)] ${isStart ? "right-3.5" : "left-3.5 text-left"}`}
         >
-          {displayTitle(entity)}
+          {entity.title_fa?.trim() || entity.title}
         </span>
       )}
     </div>
@@ -65,7 +65,7 @@ function Half({ entity, side, tone }: { entity?: TournamentSummary["preview"] ex
  * A battle on the hub: two of its entrants squared off on either side of a gold diagonal,
  * the battle's name under them, then who made it and how alive it is (players, followers).
  */
-export default function TournamentCard({ battle, showRoundInstructions = false }: { battle: TournamentSummary; showRoundInstructions?: boolean }) {
+export default function TournamentCard({ battle, home = false }: { battle: TournamentSummary; home?: boolean }) {
   const [a, b] = battle.preview ?? [];
   const creator = battle.creator;
   const showStatus = battle.mode === "tournament" || (battle.mode === "pool" && battle.status === "archived");
@@ -97,12 +97,12 @@ export default function TournamentCard({ battle, showRoundInstructions = false }
             <span className="num text-gold">{toFaDigits(battle.bracket_size)}</span> رقیب
           </span>
           <span className="flex items-center gap-1.5">
-            {battle.is_featured && (
+            {!home && battle.is_featured && (
               <span className="flex items-center gap-1 rounded-full border border-gold/40 bg-bg/85 px-2.5 py-1 text-[11px] font-bold text-gold backdrop-blur">
                 <span aria-hidden>★</span> برگزیده
               </span>
             )}
-            {battle.is_official && (
+            {!home && battle.is_official && (
               <span className="rounded-full bg-gold px-2.5 py-1 text-[11px] font-extrabold text-bg shadow-[0_2px_10px_rgba(232,179,74,0.4)]">
                 رسمی
               </span>
@@ -115,12 +115,6 @@ export default function TournamentCard({ battle, showRoundInstructions = false }
         <h3 className="line-clamp-2 text-base font-extrabold leading-7 text-ink transition-colors group-hover:text-gold">
           {toFaDigits(battle.title)}
         </h3>
-
-        {showRoundInstructions && battle.mode === "pool" && battle.status === "active" && (
-          <p className="mt-1 text-sm leading-6 text-ink-dim">
-            هر دور یکی رو انتخاب کن. برنده با {ENTITY_TYPE_LABELS[battle.entity_type]} بعدی روبه‌رو می‌شه.
-          </p>
-        )}
 
         {(winner || showStatus) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -164,8 +158,8 @@ export default function TournamentCard({ battle, showRoundInstructions = false }
           ) : (
             <span />
           )}
-          <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
-            <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2 py-1" title="مشارکت‌کننده">
+          <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-ink">
+            <span className="flex items-center gap-1 rounded-full bg-teal/10 px-2 py-1 text-teal" title="مشارکت‌کننده">
               <PeopleIcon />
               <span className="num">{toFaDigits(battle.players_count ?? 0)}</span>
             </span>

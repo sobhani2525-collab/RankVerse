@@ -1,3 +1,4 @@
+import { SwordsIcon } from "@/components/list-detail/icons";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -10,7 +11,8 @@ import HomeBattleRows from "@/components/home/HomeBattleRows";
 import TasteBand from "@/components/home/TasteBand";
 import SimilarTasters from "@/components/home/SimilarTasters";
 import SuggestedPairCard from "@/components/home/SuggestedPairCard";
-import DailyBattle from "@/components/home/DailyBattle";
+import FeaturedBattleRun from "@/components/home/FeaturedBattleRun";
+import { getPublicFeaturedBattle } from "@/lib/tournament-server";
 import HomeLists from "@/components/home/HomeLists";
 import BackToTop from "@/components/BackToTop";
 import {
@@ -49,6 +51,22 @@ async function fetchDetails(slugs: string[]): Promise<{ details: MovieDetail[] }
 async function HomeRadar() {
   const movies = await getRadar().catch(() => []);
   return <Radar movies={movies} />;
+}
+
+async function HomeFeaturedBattle() {
+  const battle = await getPublicFeaturedBattle();
+  const playable = battle?.mode === "pool" && battle.status === "active" && battle.participants.length >= 2;
+
+  return (
+    <div className={playable ? "grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : ""}>
+      {playable && (
+        <div className="flex items-center justify-center rounded-3xl border border-violet-light/30 bg-[radial-gradient(ellipse_at_top,#302651,#111528_65%)] px-4 py-6 text-center sm:px-7">
+          <FeaturedBattleRun battle={battle} compact />
+        </div>
+      )}
+      <HomeBattleRows exclude={playable ? battle.slug : undefined} />
+    </div>
+  );
 }
 
 export default function HomePage() {
@@ -154,21 +172,22 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
   return (
     <>
       <TasteBand />
-      <section className="mx-auto max-w-7xl px-6 py-14" aria-labelledby="home-battles-title">
-        <h2 id="home-battles-title" className="mb-6 text-2xl font-extrabold text-ink">کدوم فیلم بهتره؟</h2>
-        <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <DailyBattle embedded />
-          <div className="flex h-full flex-col justify-between gap-6">
-            <HomeBattleRows>
-              <div className="hidden lg:contents">
-                <SuggestedPairCard />
-              </div>
-            </HomeBattleRows>
-            <Link href="/battles" className="inline-flex min-h-11 items-center justify-center self-start rounded-xl border border-violet-light/40 px-4 text-sm font-bold text-ink hover:border-violet-light focus-visible:outline-gold lg:hidden">
-              همهٔ نبردها
-            </Link>
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-14" aria-label="نبردها">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-xl font-black text-ink sm:text-3xl">
+              <SwordsIcon className="h-7 w-7 text-gold" /> میدان نبرد سینما
+            </h2>
+            <p className="mt-2 text-sm text-ink-dim">انتخاب کن، رقابت کن، سلیقه‌ات رو به چالش بکش!</p>
           </div>
+          <Link href="/battles" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-violet-light hover:underline">
+            مشاهده همه نبردها <span aria-hidden="true">←</span>
+          </Link>
         </div>
+        <Suspense fallback={<p role="status">در حال دریافت نبردها…</p>}>
+          <HomeFeaturedBattle />
+        </Suspense>
+        <SuggestedPairCard />
       </section>
       <SimilarTasters />
       <HomeLists featured={featuredList} initialPicked={featuredLists} />

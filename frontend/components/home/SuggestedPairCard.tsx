@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
+import PosterImage from "@/components/battle/PosterImage";
+import { SwordsIcon } from "@/components/list-detail/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -44,25 +45,23 @@ export default function SuggestedPairCard() {
     void load();
   }, [authLoading, isAuthenticated, load]);
 
-  if (!authLoading && !isAuthenticated) {
+  const banner = "mt-5 rounded-3xl border border-violet-light/30 bg-gradient-to-l from-[#29234b] via-[#161a31] to-[#122c34] p-5 sm:px-8";
+  const action = "inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-l from-[#a99bff] to-[#5fd8bf] px-6 text-sm font-extrabold text-[#0b0d1c]";
+  if (!authLoading && (!isAuthenticated || state === "none")) {
     return (
-      <section className="flex flex-col justify-center rounded-3xl border border-dashed border-[#a99bff]/50 p-5" aria-label="پیشنهاد ساخت نبرد">
-        <p className="text-xs font-bold text-[#a99bff]">پیشنهاد ساخت نبرد، از سلیقهٔ تو</p>
-        <p className="mt-3 text-base font-extrabold leading-8 text-ink">فیلم‌های مورد علاقت را به چالش بکش</p>
-        <p className="mt-1 text-sm leading-7 text-[#a3a8cc]">با ورود و امتیازدادن، نبردهای پیشنهادی از روی سلیقهٔ خودت ساخته می‌شود.</p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => openLoginModal()} className="min-h-11 rounded-xl bg-gradient-to-l from-[#a99bff] to-[#5fd8bf] px-6 text-sm font-extrabold text-[#0b0d1c]">
-            ورود و ساخت نبرد
-          </button>
-          <Link href="/battles" className="inline-flex min-h-11 items-center rounded-xl border border-[#2a2f5c] bg-[#1d2147] px-5 text-sm font-bold text-ink hover:border-[#a99bff] focus-visible:outline-gold">
-            همه نبردها
-          </Link>
+      <section className={`${banner} flex flex-wrap items-center gap-5`} aria-label="پیشنهاد ساخت نبرد">
+        <SwordsIcon className="hidden h-14 w-14 text-gold sm:block" />
+        <div className="grow">
+          <h3 className="text-lg font-extrabold text-ink">فیلم‌های محبوبت رو به چالش بکش</h3>
+          <p className="mt-1 text-sm leading-7 text-ink-dim">رقیب‌ها رو انتخاب کن و ببین بقیه به کدوم فیلم رأی می‌دن.</p>
         </div>
+        {isAuthenticated ? <Link href="/battles/new" className={action}>ساخت نبرد</Link> : (
+          <button type="button" onClick={() => openLoginModal()} className={action}>ورود و ساخت نبرد</button>
+        )}
       </section>
     );
   }
-  if (state === "none") return null;
-  if (state === "loading") return <div className="mt-4 h-56 animate-pulse rounded-3xl bg-surface2/50" aria-busy="true" />;
+  if (state === "loading") return <div className="mt-4 h-28 animate-pulse rounded-3xl bg-surface2/50" aria-busy="true" />;
   if (state === "error" || !data) {
     return (
       <p role="alert" className="mt-4 text-sm text-muted">
@@ -101,16 +100,16 @@ export default function SuggestedPairCard() {
   }
 
   return (
-    <section className="rounded-3xl border border-dashed border-[#a99bff]/50 p-5" aria-label="پیشنهاد ساخت نبرد">
+    <section className={banner} aria-label="پیشنهاد ساخت نبرد">
       <p className="text-xs font-bold text-[#a99bff]">پیشنهاد ساخت نبرد، از سلیقهٔ تو</p>
-      <div className="mt-4 flex flex-col items-center gap-5">
+      <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
         <div className="relative flex items-center gap-3">
           {[data.left, second].map((e) => (
             <div key={e.id} className="w-[110px] text-center">
               <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface2">
-                {poster(e) && <Image src={poster(e)!} alt="" fill sizes="110px" loading="lazy" className="object-cover" />}
+                <PosterImage src={poster(e)} sizes="110px" />
               </div>
-              <p className="mt-1 line-clamp-2 text-xs font-medium text-ink">{displayTitle(e)}</p>
+              <p className="mt-1 line-clamp-2 text-xs font-medium text-ink" title={e.title}>{e.title_fa || e.title}</p>
             </div>
           ))}
           <span aria-hidden="true" className="absolute left-1/2 top-[40%] -translate-x-1/2 rounded-full border border-violet-soft bg-bg px-2 py-1 text-[10px] font-bold text-violet-soft">VS</span>
@@ -120,7 +119,7 @@ export default function SuggestedPairCard() {
           {others.length > 0 && (
             <div className="mt-3">
               <p className="text-xs text-muted">حریف دیگر از گراف</p>
-              <div className="mt-2 flex justify-center gap-2">
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
                 {data.rivals.map((r) => (
                   <button
                     key={r.id}
@@ -130,7 +129,7 @@ export default function SuggestedPairCard() {
                     aria-label={`حریف: ${displayTitle(r)}`}
                     className={`relative h-[93px] w-[65px] overflow-hidden rounded-lg bg-surface2 focus-visible:outline-gold ${rival?.id === r.id ? "ring-2 ring-violet-soft" : "opacity-70"}`}
                   >
-                    {poster(r) && <Image src={poster(r)!} alt="" fill sizes="44px" loading="lazy" className="object-cover" />}
+                    <PosterImage src={poster(r)} sizes="65px" alt={r.title_fa || r.title} />
                   </button>
                 ))}
               </div>

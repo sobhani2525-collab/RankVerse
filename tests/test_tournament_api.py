@@ -270,9 +270,11 @@ async def test_pick_is_recorded_once_per_pair_and_score_effect_is_weighted(clien
     assert await _elo_of(db_session, b) == (1195.0, 1)
     # same pair again (sides swapped, other winner): the choice changes, the score does not move twice
     flipped = {"champion_id": str(b.id), "challenger_id": str(a.id), "winner_id": str(b.id)}
-    assert (await client.post(f"{URL}/{slug}/picks", json=flipped, headers=other)).status_code == 200
+    result = (await client.post(f"{URL}/{slug}/picks", json=flipped, headers=other)).json()["data"]
+    assert (result["champion_votes"], result["challenger_votes"]) == (1, 0)
     assert await _elo_of(db_session, a) == (1205.0, 1)
     board = (await client.get(f"{URL}/{slug}", headers=other)).json()["data"]
+    assert board["players_count"] == 1
     assert board["my_pick_count"] == 1 and board["total_picks"] == 1
     top = board["leaderboard"][0]
     assert (top["entity_id"], top["wins"], top["played"]) == (str(b.id), 1, 1)

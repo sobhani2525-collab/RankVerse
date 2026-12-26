@@ -19,6 +19,21 @@ export async function getPublicBattle(slug: string): Promise<TournamentDetail | 
   }
 }
 
+/** One active public battle selected from the admin-featured pool, or null when none is available. */
+export async function getPublicFeaturedBattle(): Promise<TournamentDetail | null> {
+  try {
+    const res = await fetch(`${API_BASE}/battles/featured/random`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const json: Envelope<TournamentDetail | null> = await res.json();
+    return json.error ? null : json.data;
+  } catch {
+    return null;
+  }
+}
+
 export interface BattleRelatedData {
   /** Set for a finished tournament (the champion everything is related to); null for a pool battle. */
   winner: TournamentEntity | null;

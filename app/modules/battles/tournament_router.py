@@ -497,9 +497,19 @@ async def record_pick(
 ):
     """One head-to-head choice while playing a pool battle (champion vs challenger, winner stays)."""
     battle = await _load(db, slug, user)
-    await pool.record_pick(db, battle.id, user.id, payload.champion_id, payload.challenger_id, payload.winner_id)
+    pick = await pool.record_pick(db, battle.id, user.id, payload.champion_id, payload.challenger_id, payload.winner_id)
+    votes = dict((await db.execute(
+        select(BattlePick.winner_entity_id, func.count())
+        .where(BattlePick.battle_id == battle.id, BattlePick.entity_lo == pick.entity_lo,
+               BattlePick.entity_hi == pick.entity_hi)
+        .group_by(BattlePick.winner_entity_id)
+    )).all())
     await db.commit()
-    return envelope(data={"recorded": True})
+    return envelope(data={
+        "recorded": True,
+        "champion_votes": votes.get(payload.champion_id, 0),
+        "challenger_votes": votes.get(payload.challenger_id, 0),
+    })
 
 
 @router.put("/{slug}/follow")

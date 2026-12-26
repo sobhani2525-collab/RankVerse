@@ -172,7 +172,7 @@ export const tournamentApi = {
     return battle;
   },
   pick: async (token: string, slug: string, body: { champion_id: string; challenger_id: string; winner_id: string }) => {
-    const pick = await call<{ recorded: boolean }>(`/${slug}/picks`, token, { method: "POST", body });
+    const pick = await call<{ recorded: boolean; champion_votes?: number; challenger_votes?: number }>(`/${slug}/picks`, token, { method: "POST", body });
     if (pick.recorded) trackAnalytics("battle_vote", { surface: "pool" });
     return pick;
   },

@@ -4,7 +4,7 @@ import { trackAnalytics } from "@/lib/ga4";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { distinctFa } from "@/lib/title";
-import Image from "next/image";
+import PosterImage from "./PosterImage";
 import Link from "next/link";
 import { detailPathFor } from "@/lib/entity-routes";
 import { useAuth } from "@/lib/auth-context";
@@ -51,6 +51,8 @@ export interface WinnerStaysBattleProps {
   signedIn: boolean;
   /** The line above the cards. */
   reason: string;
+  /** A condensed layout for the featured battle on the home page. */
+  compact?: boolean;
   share: WinnerStaysShare;
   /** Saves one pick of a signed-in viewer. Default: POST /battles/vote (the quick battle's Elo vote). */
   savePick?: (championId: string, challengerId: string, winner: Side) => Promise<unknown>;
@@ -80,6 +82,7 @@ export default function WinnerStaysBattle({
   category,
   signedIn,
   reason,
+  compact = false,
   share,
   savePick,
   onPick,
@@ -194,8 +197,8 @@ export default function WinnerStaysBattle({
   }
 
   const reasonLine = (
-    <p key={`reason-${step}`} className="mb-6 flex items-center justify-center gap-2 text-center text-[13px] text-violet-light" aria-live="polite">
-      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-light" aria-hidden="true" />
+    <p key={compact ? "reason" : `reason-${step}`} className={compact ? "mb-6 mt-2 text-center text-[13px] leading-6 text-ink-dim" : "mb-6 flex items-center justify-center gap-2 text-center text-[13px] text-violet-light"} aria-live="polite">
+      {!compact && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-light" aria-hidden="true" />}
       {reason}
     </p>
   );
@@ -209,16 +212,17 @@ export default function WinnerStaysBattle({
     </div>
   );
 
-  if (done) {
+  function renderResult() {
     const href = detailPathFor(championItem.entity_type, championItem.slug);
     return (
-      <div className="mx-auto w-full max-w-xl">
-        <div className="rv-rise mt-6 flex flex-col items-center gap-5 text-center">
+      <div className={compact ? "absolute inset-0" : "mx-auto w-full max-w-xl"}>
+        <div className={`rv-rise flex flex-col items-center overflow-y-auto px-2 pb-4 pt-5 text-center [&>*]:shrink-0 ${
+          compact ? "h-full gap-3" : "mt-6 max-h-[min(52rem,calc(100vh-8rem))] gap-5"
+        }`}>
           {doneView === "winner" && (
-            <div className="flex w-full max-w-[18rem] flex-col items-center gap-4">
-              {/* the poster and the buttons below share one width */}
-              <div className="relative w-full">
-                <span className="absolute -top-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-gold px-4 py-1 text-xs font-extrabold text-bg shadow-[0_8px_24px_-6px_rgba(232,179,74,0.7)]">
+            <div className={compact ? "my-auto flex w-full max-w-sm items-center justify-center gap-5" : "flex w-full max-w-[18rem] flex-col items-center gap-3 lg:w-40"}>
+              <div className={compact ? "relative w-[40%] max-w-36 shrink-0" : "relative w-full"}>
+                <span className="absolute -top-3 whitespace-nowrap left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-gold px-4 py-1 text-xs font-extrabold text-bg shadow-[0_8px_24px_-6px_rgba(232,179,74,0.7)]">
                   <TrophyIcon className="h-3.5 w-3.5" />
                   برنده
                 </span>
@@ -237,7 +241,7 @@ export default function WinnerStaysBattle({
                   );
                 })()}
               </div>
-              <div className="flex flex-col items-center gap-0.5">
+              <div className="flex min-w-0 flex-col items-center gap-0.5 [overflow-wrap:anywhere]">
                 {href ? (
                   <Link href={href} className="text-2xl font-black leading-tight text-ink transition hover:text-gold sm:text-3xl">
                     {championName}
@@ -274,6 +278,7 @@ export default function WinnerStaysBattle({
               <div className="[&>div]:block [&>div]:w-full [&_button]:h-11 [&_button]:w-full [&_button]:justify-center [&_button]:py-0 [&_button]:text-sm [&_button]:font-bold">
                 <ShareMenu
                   variant="button"
+                  modal
                   label="اشتراک نتیجه"
                   url={shareUrl}
                   title={`${championName} | ${SITE_NAME}`}
@@ -306,88 +311,97 @@ export default function WinnerStaysBattle({
     );
   }
 
+  if (done && !compact) return renderResult();
+
   const sides: [Side, WinnerStaysItem][] = [
     ["left", championItem],
     ["right", challengerItem],
   ];
 
   return (
-    <div className="mx-auto w-full max-w-xl">
-      {reasonLine}
+    <div className={compact ? "relative mx-auto w-full max-w-md" : "mx-auto w-full max-w-xl"}>
+      {/* Keep the responsive playing area in flow so results never resize the panel. */}
+      <div className={done ? "invisible" : undefined} inert={done} aria-hidden={done}>
+        {reasonLine}
 
-      {/* RTL grid: the champion (the vote's left_item) sits on the right. */}
-      <div className="relative grid grid-cols-2 gap-4 sm:gap-10">
-        {sides.map(([side, item]) => {
-          const isChampion = side === "left";
-          const gold = pickAnim.picked === side || (isChampion && streak > 0);
-          return (
-            <div key={isChampion ? `champion-${champion}` : `challenger-${step}`} className="text-right">
-              <button
-                type="button"
-                onClick={() => pick(side)}
-                disabled={pickAnim.busy}
-                aria-label={`انتخاب ${distinctFa(item) || item.title}`}
-                className="group relative block w-full text-right transition"
-              >
-                <span
-                  className={`relative block aspect-[2/3] w-full overflow-hidden rounded-2xl border-[1.5px] bg-surface2 ${
-                    gold
-                      ? "border-gold shadow-[0_0_0_4px_rgba(232,179,74,0.18)]"
-                      : "border-violet-light shadow-[0_0_0_4px_rgba(169,155,255,0.14)] group-hover:shadow-[0_0_0_4px_rgba(169,155,255,0.28)]"
-                  }`}
+        {/* RTL grid: the champion (the vote's left_item) sits on the right. */}
+        <div className="relative grid grid-cols-2 gap-4 sm:gap-10">
+          {sides.map(([side, item]) => {
+            const isChampion = side === "left";
+            const gold = pickAnim.picked === side || (isChampion && streak > 0);
+            return (
+              <div key={isChampion ? `champion-${champion}` : `challenger-${step}`} className="text-right">
+                <button
+                  type="button"
+                  onClick={() => pick(side)}
+                  disabled={pickAnim.busy}
+                  aria-label={`انتخاب ${distinctFa(item) || item.title}`}
+                  className="group relative block w-full text-right transition motion-safe:enabled:hover:scale-[1.035] enabled:hover:shadow-[0_0_34px_#a99bff55] rounded-2xl"
                 >
-                  <BattlePoster item={item} sizes="(max-width: 768px) 45vw, 320px" zoom />
-                  {pickAnim.picked === side && <PickMark phase={pickAnim.phase} />}
-                </span>
-                {isChampion && streak > 0 && (
-                  <span className="absolute start-3 top-3 rounded-full bg-bg/85 px-2 py-0.5 text-[11px] font-bold text-gold">
-                    <span className="num">{toFaDigits(streak)}</span> برد
+                  <span
+                    className={`relative block aspect-[2/3] w-full overflow-hidden rounded-2xl border-[1.5px] bg-surface2 ${
+                      gold
+                        ? "border-gold shadow-[0_0_0_4px_rgba(232,179,74,0.18)]"
+                        : "border-violet-light shadow-[0_0_0_4px_rgba(169,155,255,0.14)] group-hover:shadow-[0_0_0_4px_rgba(169,155,255,0.28)]"
+                    }`}
+                  >
+                    <BattlePoster item={item} sizes="(max-width: 768px) 45vw, 320px" zoom />
+                    {pickAnim.picked === side && <PickMark phase={pickAnim.phase} />}
                   </span>
-                )}
-              </button>
-              {/* a fixed height, so both titles line up however long they are;
-                  outside the vote button so the title can link to its page */}
-              <div className="h-[5.5rem] overflow-hidden px-1 pt-3">
-                <Link href={detailPathFor(item.entity_type, item.slug) ?? `/movies/${item.slug}`} className="group/title block">
-                  <span className="block line-clamp-1 text-base font-bold text-ink transition group-hover/title:text-gold">{distinctFa(item) || item.title}</span>
-                  {distinctFa(item) && (
-                    <span className="block line-clamp-1 text-sm text-ink-dim" dir="ltr">
-                      {item.title}
+                  {isChampion && streak > 0 && (
+                    <span className="absolute start-3 top-3 rounded-full bg-bg/85 px-2 py-0.5 text-[11px] font-bold text-gold">
+                      <span className="num">{toFaDigits(streak)}</span> برد
                     </span>
                   )}
-                </Link>
-                {item.year ? <span className="num block text-sm text-muted">{toFaDigits(item.year)}</span> : null}
+                </button>
+                {compact ? (
+                  <p title={item.title} className="h-8 truncate px-1 pt-2 text-center text-sm font-bold text-ink">{distinctFa(item) || item.title}</p>
+                ) : (
+                  <div className="h-[5.5rem] overflow-hidden px-1 pt-3">
+                    <Link href={detailPathFor(item.entity_type, item.slug) ?? `/movies/${item.slug}`} className="group/title block">
+                      <span className="block line-clamp-1 text-base font-bold text-ink transition group-hover/title:text-gold">{distinctFa(item) || item.title}</span>
+                      {distinctFa(item) && (
+                        <span className="block line-clamp-1 text-sm text-ink-dim" dir="ltr">
+                          {item.title}
+                        </span>
+                      )}
+                    </Link>
+                    {item.year ? <span className="num block text-sm text-muted">{toFaDigits(item.year)}</span> : null}
+                  </div>
+                )}
               </div>
-            </div>
-          );
-        })}
-        <VsBadge style={{ top: "calc((100% - 5.5rem) / 2)" }} />
-      </div>
+            );
+          })}
+          <VsBadge style={{ top: compact ? "calc(50% - 1rem)" : "calc((100% - 5.5rem) / 2)" }} />
+        </div>
 
-      {progress}
-
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-        <span className="text-xs text-dim">
-          جفت <span className="num">{toFaDigits(step)}</span> از <span className="num">{toFaDigits(items.length - 1)}</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => setStep((s) => s + 1)}
-          className="rounded-full border border-border px-5 py-2 text-sm text-muted transition hover:bg-surface2"
-        >
-          رد کردن این جفت
-        </button>
-        {onSkipBattle && (
+        {progress}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+          <span className="text-xs text-ink-dim">
+            جفت <span className="num">{toFaDigits(step)}</span> از <span className="num">{toFaDigits(items.length - 1)}</span>
+          </span>
           <button
             type="button"
-            onClick={onSkipBattle}
-            className="rounded-full border border-violet-light/40 px-5 py-2 text-sm text-violet-light transition hover:bg-violet-light/10"
+            disabled={pickAnim.busy || (compact && step === items.length - 1)}
+            onClick={() => setStep((s) => s + 1)}
+            className="rounded-full border border-border px-4 py-2 text-sm text-ink-dim disabled:opacity-40 transition hover:bg-surface2"
           >
-            رد کردن این نبرد
+            رد کردن این جفت
           </button>
-        )}
+          {onSkipBattle && (
+            <button
+              type="button"
+              disabled={pickAnim.busy}
+              onClick={onSkipBattle}
+              className="rounded-full border border-violet-light/40 px-5 py-2 text-sm text-violet-light transition hover:bg-violet-light/10"
+            >
+              {compact ? "نبرد بعدی ←" : "رد کردن این نبرد"}
+            </button>
+          )}
+        </div>
+        {error && <p className="mt-3 text-center text-xs text-gold">{error}</p>}
       </div>
-      {error && <p className="mt-3 text-center text-xs text-gold">{error}</p>}
+      {done && renderResult()}
     </div>
   );
 }
@@ -431,17 +445,7 @@ export function BattlePoster({
   zoom?: boolean;
 }) {
   const src = item.image_url ?? (item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : null);
-  return src ? (
-    <Image
-      src={src}
-      alt=""
-      fill
-      sizes={sizes}
-      className={`object-cover ${zoom ? "transition duration-500 group-hover:scale-105" : ""}`}
-    />
-  ) : (
-    <span className="flex h-full w-full items-center justify-center text-xs text-muted">بدون پوستر</span>
-  );
+  return <PosterImage src={src} sizes={sizes} zoom={zoom} />;
 }
 
 export function VsBadge({ style }: { style?: React.CSSProperties }) {
