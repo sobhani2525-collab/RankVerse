@@ -100,54 +100,72 @@ export default function SuggestedPairCard() {
   }
 
   return (
-    <section className={banner} aria-label="پیشنهاد ساخت نبرد">
-      <p className="text-xs font-bold text-[#a99bff]">پیشنهاد ساخت نبرد، از سلیقهٔ تو</p>
-      <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
-        <div className="relative flex items-center gap-3">
-          {[data.left, second].map((e) => (
-            <div key={e.id} className="w-[110px] text-center">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface2">
-                <PosterImage src={poster(e)} sizes="110px" />
-              </div>
-              <p className="mt-1 line-clamp-2 text-xs font-medium text-ink" title={e.title}>{e.title_fa || e.title}</p>
+    <section
+      aria-label="پیشنهاد ساخت نبرد"
+      className="relative mx-auto mt-6 grid max-w-4xl overflow-hidden rounded-3xl border border-white/10 bg-[#14172b] shadow-lg md:grid-cols-[21rem_1fr]"
+    >
+      <div className="relative flex items-center justify-center gap-4 bg-[radial-gradient(ellipse_at_center,#584180_0%,#25203f_62%,#191a32_100%)] px-5 py-8">
+        {[data.left, second].map((e, index) => (
+          <div key={e.id} className={`relative w-[42%] max-w-32 overflow-hidden rounded-xl border border-white/25 bg-surface2 shadow-xl motion-safe:transition-transform hover:rotate-0 ${index ? "-rotate-6" : "rotate-6"}`}>
+            <div className="relative aspect-[2/3]">
+              <PosterImage src={poster(e)} sizes="128px" />
             </div>
-          ))}
-          <span aria-hidden="true" className="absolute left-1/2 top-[40%] -translate-x-1/2 rounded-full border border-violet-soft bg-bg px-2 py-1 text-[10px] font-bold text-violet-soft">VS</span>
-        </div>
-        <div className="w-full min-w-0 text-center">
-          <p className="text-sm text-ink">هر دو را {toFaDigits(data.score)} ستاره داده‌ای؛ کدام برتر است؟</p>
-          {others.length > 0 && (
-            <div className="mt-3">
-              <p className="text-xs text-muted">حریف دیگر از گراف</p>
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                {data.rivals.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setRival(r)}
-                    aria-pressed={rival?.id === r.id}
-                    aria-label={`حریف: ${displayTitle(r)}`}
-                    className={`relative h-[93px] w-[65px] overflow-hidden rounded-lg bg-surface2 focus-visible:outline-gold ${rival?.id === r.id ? "ring-2 ring-violet-soft" : "opacity-70"}`}
-                  >
-                    <PosterImage src={poster(r)} sizes="65px" alt={r.title_fa || r.title} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {error && <p role="alert" className="mt-3 text-xs text-gold">{error}</p>}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-            {canPublish ? (
-              <button type="button" onClick={publish} disabled={publishing} className="min-h-11 rounded-xl bg-gradient-to-l from-[#a99bff] to-[#5fd8bf] px-6 text-sm font-extrabold text-[#0b0d1c] disabled:opacity-60">
-                {publishing ? "در حال انتشار…" : "منتشر کن"}
-              </button>
-            ) : (
-              <Link href="/battles/new" className="inline-flex min-h-11 items-center rounded-xl bg-gradient-to-l from-[#a99bff] to-[#5fd8bf] px-6 text-sm font-extrabold text-[#0b0d1c]">ساخت نبرد</Link>
-            )}
-            <button type="button" onClick={() => void load()} className="min-h-11 rounded-xl border border-[#2a2f5c] bg-[#1d2147] px-4 text-sm font-bold text-ink">
-              جفت دیگر
-            </button>
+            <p title={displayTitle(e)} className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-3 pt-10 text-center text-sm font-bold text-white">
+              <bdi className="line-clamp-2">{e.title_fa || e.title}</bdi>
+            </p>
           </div>
+        ))}
+        <span aria-hidden="true" className="absolute grid h-12 w-12 place-items-center rounded-full border border-gold bg-[#161326] text-base font-black italic text-gold shadow-[0_0_24px_#f5b94a66]">VS</span>
+      </div>
+      <div className="relative flex min-w-0 flex-col justify-center border-t border-dashed border-white/20 p-5 text-center md:border-r md:border-t-0 md:px-9 md:py-7 md:text-right">
+        <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold md:justify-start">
+          <span className="inline-flex items-center gap-2 text-violet-light">
+            <SwordsIcon className="h-4 w-4" /> نبرد پیشنهادی برای تو
+          </span>
+          {!rival && (
+            <span className="rounded-full bg-gold/10 px-3 py-1 text-gold">★ امتیاز تو به هر دو {toFaDigits(data.score)}</span>
+          )}
+        </div>
+        <h3 className="mt-3 text-xl font-black leading-9 text-ink sm:text-2xl">کدوم رو بیشتر دوست داری؟</h3>
+        <p className="mt-2 text-sm leading-6 text-ink-dim">
+          <bdi>{data.left.title_fa || data.left.title}</bdi>
+          <span className="mx-2 text-gold">یا</span>
+          <bdi>{second.title_fa || second.title}</bdi>
+        </p>
+        {others.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start">
+            <span className="me-1 text-xs text-ink-dim">تغییر حریف</span>
+            {data.rivals.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                title={displayTitle(r)}
+                disabled={publishing}
+                onClick={() => setRival(r)}
+                aria-pressed={rival?.id === r.id}
+                aria-label={`حریف: ${displayTitle(r)}`}
+                className={`relative h-[66px] w-11 overflow-hidden rounded-lg bg-surface2 focus-visible:outline-gold ${rival?.id === r.id ? "ring-2 ring-gold" : "opacity-70 hover:opacity-100"}`}
+              >
+                <PosterImage src={poster(r)} sizes="44px" />
+              </button>
+            ))}
+          </div>
+        )}
+        {error && <p role="alert" className="mt-3 text-xs text-gold">{error}</p>}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start">
+          {canPublish ? (
+            <button type="button" onClick={publish} disabled={publishing} className={`${action} disabled:opacity-60`}>
+              {publishing ? "در حال انتشار…" : "انتشار نبرد"}
+            </button>
+          ) : (
+            <Link href="/battles/new" className={action}>ساخت نبرد</Link>
+          )}
+          <button type="button" disabled={publishing} onClick={() => void load()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-bold text-ink transition hover:bg-white/10">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3" />
+            </svg>
+            جفت دیگر
+          </button>
         </div>
       </div>
     </section>

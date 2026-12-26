@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useAuthGate } from "@/contexts/AuthGateContext";
 import SectionHeading from "@/components/home/SectionHeading";
 import { ENTITY_TYPE_LABELS, TournamentSummary, tournamentApi } from "@/lib/tournament";
+import SuggestedPairCard from "@/components/home/SuggestedPairCard";
 import TournamentCard from "./TournamentCard";
 import ClientPager from "@/components/ClientPager";
 import { LoadingArea } from "@/components/NavTransition";
@@ -164,6 +165,7 @@ export default function TournamentHub() {
         )}
       </LoadingArea>
       <ClientPager page={page} totalPages={totalPages} onPage={goTo} disabled={loading} />
+      <SuggestedPairCard />
     </main>
   );
 }

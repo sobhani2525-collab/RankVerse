@@ -10,7 +10,6 @@ import { HomePicksProvider } from "@/components/home/HomePicks";
 import HomeBattleRows from "@/components/home/HomeBattleRows";
 import TasteBand from "@/components/home/TasteBand";
 import SimilarTasters from "@/components/home/SimilarTasters";
-import SuggestedPairCard from "@/components/home/SuggestedPairCard";
 import FeaturedBattleRun from "@/components/home/FeaturedBattleRun";
 import { getPublicFeaturedBattle } from "@/lib/tournament-server";
 import HomeLists from "@/components/home/HomeLists";
@@ -187,7 +186,6 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
         <Suspense fallback={<p role="status">در حال دریافت نبردها…</p>}>
           <HomeFeaturedBattle />
         </Suspense>
-        <SuggestedPairCard />
       </section>
       <SimilarTasters />
       <HomeLists featured={featuredList} initialPicked={featuredLists} />
