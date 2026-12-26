@@ -1,12 +1,10 @@
 """
 Models for the "taste" module (Taste DNA).
 
-This is a derived data layer, not a source of truth: every table here is
-populated by a background job that reads from votes/battles/relationships
-elsewhere in the schema and recomputes these rows. Nothing outside that
-job should write to these tables directly.
+Taste DNA tables are recomputed from other signals. Dismissed picks are
+explicit user feedback and are written by the recommendation endpoint.
 
-Five tables:
+Derived tables:
   - user_taste_snapshots: headline label + confidence for a user's taste
     profile, one row per (user, entity_scope) computation.
   - user_taste_dimensions: per-user scores along free-form dimensions
@@ -127,3 +125,11 @@ class UserContributionStats(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class UserDismissedPick(Base):
+    __tablename__ = "user_dismissed_picks"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), primary_key=True, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), server_default=func.gen_random_uuid(), nullable=False)

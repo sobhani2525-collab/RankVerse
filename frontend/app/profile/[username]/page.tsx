@@ -84,6 +84,7 @@ export default async function PublicProfilePage({
       )}
 
       <ExpandableSection
+        id="public-lists"
         en="CREATED LISTS"
         fa="فهرست‌های ساخته‌شده"
         preview={3}

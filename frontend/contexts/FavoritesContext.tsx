@@ -1,8 +1,8 @@
 "use client";
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useAuthGate } from "@/contexts/AuthGateContext";
-import { toggleFavorite as apiToggleFavorite, getMyFavorites } from "@/lib/api";
+import { toggleFavorite as apiToggleFavorite, getMyFavorites, saveTasteStarter } from "@/lib/api";
 
 export interface FavoritableEntity {
   id: string;
@@ -13,6 +13,7 @@ export interface FavoritableEntity {
 interface FavoritesContextType {
   isFavorite: (entityId: string) => boolean;
   toggleFavorite: (entity: FavoritableEntity) => void;
+  addStarterFavorites: (entityIds: string[]) => Promise<void>;
   screenFavoritesRevision: number;
 }
 
@@ -26,19 +27,30 @@ const FavoritesContext = createContext<FavoritesContextType | undefined>(undefin
  * error, same pattern as StarRating's rating submit.
  */
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const { token, getToken } = useAuth();
+  const { token, user, getToken } = useAuth();
   const { requireAuth } = useAuthGate();
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [screenFavoritesRevision, setScreenFavoritesRevision] = useState(0);
+  const currentUserId = useRef(user?.id);
+  currentUserId.current = user?.id;
+  const pendingLoad = useRef<{ additions: string[] } | null>(null);
 
   useEffect(() => {
     if (!token) {
       setFavoriteIds(new Set());
       return;
     }
+    const request = { additions: [] as string[] };
+    pendingLoad.current = request;
     getMyFavorites(token)
-      .then((favorites) => setFavoriteIds(new Set(favorites.map((f) => f.entity_id))))
-      .catch(() => {});
+      .then((favorites) => {
+        if (pendingLoad.current === request) {
+          setFavoriteIds(new Set([...favorites.map((f) => f.entity_id), ...request.additions]));
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if (pendingLoad.current === request) pendingLoad.current = null; });
+    return () => { pendingLoad.current = null; };
   }, [token]);
 
   function isFavorite(entityId: string): boolean {
@@ -76,8 +88,19 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     requireAuth(() => doToggle(entity));
   }
 
+  async function addStarterFavorites(entityIds: string[]) {
+    const authToken = getToken();
+    const userId = currentUserId.current;
+    if (!authToken || !userId) throw new Error("Missing session");
+    const { entity_ids } = await saveTasteStarter(authToken, entityIds);
+    if (currentUserId.current !== userId) throw new Error("Session ended");
+    pendingLoad.current?.additions.push(...entity_ids);
+    setFavoriteIds((previous) => new Set([...previous, ...entity_ids]));
+    setScreenFavoritesRevision((revision) => revision + 1);
+  }
+
   return (
-    <FavoritesContext.Provider value={{ isFavorite, toggleFavorite, screenFavoritesRevision }}>
+    <FavoritesContext.Provider value={{ isFavorite, toggleFavorite, addStarterFavorites, screenFavoritesRevision }}>
       {children}
     </FavoritesContext.Provider>
   );

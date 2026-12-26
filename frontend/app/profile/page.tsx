@@ -9,9 +9,11 @@ import { getMyRatings, getMyLists, getMyTasteDna, getWatchLaterItems, UserRating
 import { TasteProfile, ListSummary, EntityMini } from "@/lib/types";
 import { tournamentApi, TournamentSummary } from "@/lib/tournament";
 import TournamentCard from "@/components/tournament/TournamentCard";
-import Loading from "@/components/Loading";
+import Loading, { Spinner } from "@/components/Loading";
 import TasteDnaSection from "@/components/TasteDnaSection";
 import TasteDnaErrorState from "@/components/TasteDnaErrorState";
+import TasteStarter from "@/components/profile/taste-starter";
+import SimilarTasters from "@/components/profile/similar-tasters";
 import EntityMedia from "@/components/entities/entity-media";
 import PosterCard from "@/components/entities/poster-card";
 import { AuthorAvatar } from "@/components/lists/list-card";
@@ -22,12 +24,12 @@ import ExpandableSection from "@/components/profile/expandable-section";
 import ProfileEditor from "@/components/profile/profile-editor";
 import IncompleteListCard, { isIncompleteList } from "@/components/profile/incomplete-list-card";
 import AccountSettings from "@/components/profile/account-settings";
-import { SectionHeading } from "@/components/list-detail/ui";
 import { StarIcon, ListIcon, SwordsIcon, MessageCircleIcon } from "@/components/list-detail/icons";
 import { draftListHref } from "@/lib/list-url";
 import { toFaDigits } from "@/lib/format-number";
 import { displayTitle } from "@/lib/title";
 import CardTitle from "@/components/entities/card-title";
+import { genreLabel } from "@/lib/genre-labels";
 
 // TMDb poster base — اگه جای دیگه‌ای توی پروژه یه هلپر برای این داری
 // (مثلاً lib/tmdb.ts)، به‌جای این ثابت از همون استفاده کن.
@@ -191,19 +193,26 @@ export default function ProfilePage() {
     };
   }, [token]);
 
-  // Deep links like /profile#watch-later: the target renders only after its
-  // data loads, by which time the browser's own hash scroll has already run.
+  // The taste card renders as soon as the signed-in profile mounts. Anchors
+  // further down wait for the sections above them to settle.
   const [hashScrolled, setHashScrolled] = useState(false);
   useEffect(() => {
-    if (hashScrolled || loadingTaste || loadingLists || loadingRatings || loadingWatchLater) return;
-    setHashScrolled(true);
+    if (hashScrolled || authLoading || !user) return;
     const id = window.location.hash.slice(1);
     if (!id) return;
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }, [hashScrolled, loadingTaste, loadingLists, loadingRatings, loadingWatchLater]);
+    if (id !== "my-taste" && (loadingTaste || loadingLists || loadingRatings || loadingWatchLater)) return;
+    const target = document.getElementById(id);
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      target.scrollIntoView({ block: "start" });
+      setHashScrolled(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hashScrolled, authLoading, user, loadingTaste, loadingLists, loadingRatings, loadingWatchLater]);
 
   const totalCount = ratings?.length ?? 0;
   const contribution = taste?.contribution_stats ?? null;
+  const topGenres = taste?.dimensions.filter((genre) => genre.score > 50).slice(0, 3) ?? [];
 
   // Its own section after Taste DNA (it's a to-watch list, not part of the
   // taste reading); #watch-later deep links land here.
@@ -258,7 +267,7 @@ export default function ProfilePage() {
   return (
     <main className="mx-auto max-w-[1440px] px-4 pb-24 pt-10 lg:px-20 lg:pt-16">
       {/* --- Hero --- */}
-      <div className="flex items-center gap-5 border-b border-border-soft pb-10">
+      <div className="flex items-center gap-5 border-b border-border-soft pb-6 sm:pb-8">
         <AuthorAvatar
           author={{ username: user.username, avatarKey: user.avatar_key }}
           sizeClassName="h-20 w-20 md:h-24 md:w-24"
@@ -292,6 +301,34 @@ export default function ProfilePage() {
       {editing && <ProfileEditor onDone={() => setEditing(false)} />}
       {settingsOpen && <AccountSettings />}
 
+      <section id="my-taste" aria-labelledby="my-taste-title" className="mt-5 scroll-mt-24 rounded-2xl border border-teal/25 bg-surface px-4 py-4 sm:mt-6 sm:p-6">
+        <h2 id="my-taste-title" className="text-lg font-extrabold text-ink sm:text-xl">سلیقهٔ سینمایی من</h2>
+        {loadingTaste && <div className="mt-3"><Spinner className="h-5 w-5" /></div>}
+        {!loadingTaste && tasteError && (
+          <div className="mt-3"><TasteDnaErrorState onRetry={() => setTasteReloadKey((key) => key + 1)} /></div>
+        )}
+        {!loadingTaste && !tasteError && taste && (
+          taste.snapshot ? (
+            <>
+              <p className="mt-2 text-sm font-semibold text-ink-dim">{taste.snapshot.label}</p>
+              {topGenres.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {topGenres.map((genre) => (
+                    <li key={genre.dimension_key} className="rounded-full bg-teal/10 px-2.5 py-1 text-xs text-teal">{genreLabel(genre.dimension_key)}</li>
+                  ))}
+                </ul>
+              )}
+              <details className="mt-2">
+                <summary className="w-fit cursor-pointer py-3 text-sm font-semibold text-gold focus-visible:outline-gold">جزئیات سلیقه</summary>
+                <TasteDnaSection profile={taste} />
+              </details>
+            </>
+          ) : token && <TasteStarter key={user.id} token={token} />
+        )}
+      </section>
+
+      <SimilarTasters key={user.id} />
+
       {/* --- Activity: non-zero counts + contribution level, one card --- */}
       {!loadingRatings && !loadingLists && !loadingTaste && (
         <div className="mt-10">
@@ -307,18 +344,6 @@ export default function ProfilePage() {
           />
         </div>
       )}
-
-      {/* --- Taste DNA --- */}
-      <section className="mt-14">
-        <SectionHeading en="TASTE DNA" fa="دی‌ان‌ای سلیقه" />
-        <div className="mt-5">
-          {loadingTaste && <Loading />}
-          {!loadingTaste && tasteError && (
-            <TasteDnaErrorState onRetry={() => setTasteReloadKey((k) => k + 1)} />
-          )}
-          {!loadingTaste && !tasteError && taste && <TasteDnaSection profile={taste} />}
-        </div>
-      </section>
 
       {watchLaterSection}
 

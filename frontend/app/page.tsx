@@ -9,7 +9,6 @@ import HomeDiscovery from "@/components/home/HomeDiscovery";
 import { HomePicksProvider } from "@/components/home/HomePicks";
 import HomeBattleRows from "@/components/home/HomeBattleRows";
 import TasteBand from "@/components/home/TasteBand";
-import SimilarTasters from "@/components/home/SimilarTasters";
 import FeaturedBattleRun from "@/components/home/FeaturedBattleRun";
 import { getPublicFeaturedBattle } from "@/lib/tournament-server";
 import HomeLists from "@/components/home/HomeLists";
@@ -83,6 +82,7 @@ export default function HomePage() {
             <HomeGalaxy />
           </Suspense>
         </div>
+        <TasteBand />
         <Suspense fallback={<p className="mx-auto max-w-7xl px-6 py-10 text-muted" role="status">در حال دریافت محتوای سینماگزین…</p>}>
           <HomeSections moviePage={moviePage} />
         </Suspense>
@@ -150,7 +150,7 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
   if (loadError || !leader) {
     return (
       <>
-        <TasteBand />
+
         <section className="mx-auto max-w-7xl px-6 py-14">
           {loadError ? (
             <div className="rounded-xl border border-gold/30 bg-gold/5 px-6 py-8 text-center text-muted">
@@ -170,7 +170,7 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
 
   return (
     <>
-      <TasteBand />
+
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-14" aria-label="نبردها">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -187,7 +187,7 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
           <HomeFeaturedBattle />
         </Suspense>
       </section>
-      <SimilarTasters />
+
       <HomeLists featured={featuredList} initialPicked={featuredLists} />
       <BackToTop />
     </>

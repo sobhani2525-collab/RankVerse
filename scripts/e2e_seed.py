@@ -14,26 +14,27 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlalchemy import text
+from alembic import command
+from alembic.config import Config
 from sqlalchemy.engine import make_url
 
 from app.config import settings
-from app.core.database import AsyncSessionLocal, Base, engine
+from app.core.database import AsyncSessionLocal
 
-# Every model module must be imported before create_all (mirrors alembic/env.py).
-from app.modules.entities import models as _entities  # noqa: F401
-from app.modules.users import models as _users  # noqa: F401
-from app.modules.lists import models as _lists  # noqa: F401
-from app.modules.taste import models as _taste  # noqa: F401
-from app.modules.battles import models as _battles  # noqa: F401
-from app.modules.daily_battle import models as _daily_battle  # noqa: F401
-from app.modules.admin import models as _admin  # noqa: F401
-from app.modules.watch import models as _watch  # noqa: F401
+from app.modules.entities.models import EntityRanking
 from app.modules.entities.repository import EntityRepository
 
 MOVIES = [
     ("E2E Movie", "فیلم آزمایشی", "e2e-movie-2001", 2001),
     ("E2E Second Movie", "فیلم آزمایشی دوم", "e2e-second-movie-2002", 2002),
+]
+
+TASTE_MOVIES = [
+    ("E2E Taste Alpha", "e2e-taste-alpha"),
+    ("E2E Taste Bravo", "e2e-taste-bravo"),
+    ("E2E Taste Charlie", "e2e-taste-charlie"),
+    ("E2E Taste Delta", "e2e-taste-delta"),
+    ("E2E Taste Echo", "e2e-taste-echo"),
 ]
 
 
@@ -45,10 +46,6 @@ def _guard() -> None:
 
 async def main() -> None:
     _guard()
-    async with engine.begin() as conn:
-        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        await conn.run_sync(Base.metadata.create_all)
-
     async with AsyncSessionLocal() as db:
         repo = EntityRepository(db)
         for title, title_fa, slug, year in MOVIES:
@@ -57,9 +54,19 @@ async def main() -> None:
                 title=title, slug=slug,
                 attributes={"title_fa": title_fa, "year": year, "overview": "خلاصهٔ فیلم آزمایشی."},
             )
+        genre = await repo.create_entity(entity_type="genre", external_id=None, external_source=None,
+                                         title="Mystery", slug="mystery", attributes={})
+        for title, slug in TASTE_MOVIES:
+            movie = await repo.create_entity(entity_type="movie", external_id=None, external_source=None,
+                                             title=title, slug=slug, attributes={"year": 2005})
+            await repo.create_relationship(movie.id, genre.id, "has_genre")
+            db.add(EntityRanking(entity_id=movie.id, computed_score=8.0, total_votes=10))
         await db.commit()
-    print(f"Seeded {len(MOVIES)} movies.")
+    print(f"Seeded {len(MOVIES) + len(TASTE_MOVIES)} movies.")
 
 
 if __name__ == "__main__":
+    _guard()
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    command.upgrade(config, "head")
     asyncio.run(main())

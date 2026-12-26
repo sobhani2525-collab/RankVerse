@@ -21,6 +21,8 @@ type AnalyticsEvent =
   | ["list_item_vote"]
   | ["watch_provider_click", { entity_id: string; entity_type: "movie" | "tv_series"; provider: string }]
   | ["movie_finder_start", { surface: "search" | "tonight" }]
+  | ["taste_starter_start" | "taste_starter_complete"]
+  | ["taste_pick_open", { surface: "profile" | "home" }]
   | ["list_item_opened"];
 
 declare global {
