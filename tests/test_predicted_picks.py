@@ -72,6 +72,8 @@ async def test_animation_and_music_favorites_beat_higher_ranked_generic_drama(
     assert response.status_code == 200
     recommendations = response.json()["data"]
     assert recommendations[0]["entity"]["slug"] == "animated-musical"
+    assert recommendations[0]["reason_title"]["title"].startswith("Liked ")
+    assert next(pick for pick in recommendations if pick["entity"]["slug"] == "popular-drama")["reason_title"] is None
     assert {pick["entity"]["slug"] for pick in recommendations} == {
         "animated-musical", "music-biopic", "animated-film",
     }
@@ -81,6 +83,69 @@ async def test_empty_state_with_no_qualifying_dimensions(client, db_session, tes
     res = await client.get("/api/v1/users/me/predicted-picks", headers=auth_headers)
     assert res.status_code == 200
     assert res.json()["data"] == []
+
+
+async def test_starter_and_feedback_update_cached_picks(client, db_session, test_user, auth_headers):
+    entities = EntityRepository(db_session)
+    users = UserRepository(db_session)
+    mystery = await _create_entity(entities, "genre", "Mystery", "mystery")
+    science = await _create_entity(entities, "genre", "Science Fiction", "science-fiction")
+
+    async def screen_title(slug, kind, genre):
+        entity = await _create_entity(entities, kind, slug, slug)
+        await entities.create_relationship(entity.id, genre.id, "has_genre")
+        await _set_score(db_session, entity.id, 9.0)
+        return entity
+
+    seed = [
+        await screen_title("starter-film", "movie", mystery),
+        await screen_title("starter-show", "tv_series", mystery),
+        await screen_title("starter-scifi", "movie", science),
+    ]
+    watched = await screen_title("already-seen", "movie", mystery)
+    dismissed = await screen_title("dismiss-me", "tv_series", mystery)
+    similar = await screen_title("similar-mystery", "movie", mystery)
+    unrelated = await screen_title("different-scifi", "movie", science)
+    ids = [str(entity.id) for entity in seed]
+    await users.add_favorite(test_user.id, seed[0].id)
+    await db_session.commit()
+
+    async def picks():
+        result = await client.get("/api/v1/users/me/predicted-picks?limit=10", headers=auth_headers)
+        assert result.status_code == 200
+        return {entry["entity"]["id"]: entry["match_score"] for entry in result.json()["data"]}
+
+    starter = "/api/v1/users/me/taste-starter"
+    assert (await client.put(starter, json={"entity_ids": [*ids[:2], str(mystery.id)]}, headers=auth_headers)).status_code == 400
+    assert await users.get_favorite(test_user.id, seed[1].id) is None
+    for _ in range(2):
+        assert (await client.put(starter, json={"entity_ids": ids}, headers=auth_headers)).status_code == 200
+    assert {str(row["entity_id"]) for row in await users.list_favorites_with_movies(test_user.id)} == set(ids)
+
+    before = await picks()
+    assert not set(ids).intersection(before)
+    assert {str(watched.id), str(dismissed.id), str(similar.id), str(unrelated.id)} == set(before)
+
+    undo_urls = []
+    for entity, action in [(watched, "watched"), (dismissed, "not_for_me")]:
+        url = f"/api/v1/users/me/predicted-picks/{entity.id}/feedback"
+        saved = await client.put(url, json={"action": action}, headers=auth_headers)
+        assert saved.status_code == 200
+        undo_id = saved.json()["data"]["undo_id"]
+        assert undo_id
+        undo_urls.append(f"{url}/{undo_id}?action={action}")
+        repeated = await client.put(url, json={"action": action}, headers=auth_headers)
+        assert repeated.json()["data"]["undo_id"] is None
+    after = await picks()
+    assert set(after) == {str(similar.id), str(unrelated.id)}
+    assert after[str(similar.id)] < before[str(similar.id)]
+    assert after[str(unrelated.id)] == before[str(unrelated.id)]
+    assert await users.list_watched_entity_ids(test_user.id) == [watched.id]
+    for url in undo_urls:
+        for _ in range(2):
+            assert (await client.delete(url, headers=auth_headers)).status_code == 200
+    assert await users.list_watched_entity_ids(test_user.id) == []
+    assert await picks() == before
 
 
 @pytest.mark.parametrize("liked_type", ["movie", "tv_series"])

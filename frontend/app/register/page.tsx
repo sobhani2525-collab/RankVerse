@@ -20,7 +20,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register(email, username, password);
-      router.push("/");
+      router.replace("/profile#my-taste");
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطا در ثبت‌نام");
     } finally {

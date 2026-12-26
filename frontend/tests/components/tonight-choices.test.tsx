@@ -6,7 +6,7 @@ import { HomePicksProvider } from "@/components/home/HomePicks";
 import TonightChoices from "@/components/home/TonightChoices";
 import TasteBand from "@/components/home/TasteBand";
 
-const { auth, getPicks, favorites, getRankings, getRelated, getWatched, saveWatched } = vi.hoisted(() => ({
+const { auth, getPicks, favorites, getRankings, getRelated, getWatched, saveWatched, savePickFeedback, undoPickFeedback } = vi.hoisted(() => ({
   auth: vi.fn(),
   getPicks: vi.fn(),
   favorites: vi.fn(),
@@ -14,11 +14,13 @@ const { auth, getPicks, favorites, getRankings, getRelated, getWatched, saveWatc
   getRelated: vi.fn(),
   getWatched: vi.fn(),
   saveWatched: vi.fn(),
+  savePickFeedback: vi.fn(),
+  undoPickFeedback: vi.fn(),
 }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: auth }));
 vi.mock("@/lib/api", () => ({
   getMyPredictedPicks: getPicks, getRankingsPage: getRankings, getRelatedEntities: getRelated,
-  getWatchedEntityIds: getWatched, toggleWatched: saveWatched,
+  getWatchedEntityIds: getWatched, toggleWatched: saveWatched, savePickFeedback, undoPickFeedback,
 }));
 vi.mock("@/contexts/FavoritesContext", () => ({ useFavorites: favorites }));
 vi.mock("@/contexts/WatchLaterContext", () => ({
@@ -41,8 +43,56 @@ beforeEach(() => {
   getRelated.mockReset();
   getWatched.mockReset().mockResolvedValue([]);
   saveWatched.mockReset().mockResolvedValue({ watched: true });
+  savePickFeedback.mockReset();
+  undoPickFeedback.mockReset().mockResolvedValue(null);
   localStorage.clear();
   favorites.mockReturnValue({ screenFavoritesRevision: 0 });
+});
+
+it.each([
+  ["قبلاً دیدم", "watched"],
+  ["به سلیقه‌م نمی‌خوره", "not_for_me"],
+])("saves %s before replacing the suggestion", async (label, action) => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  try {
+    auth.mockReturnValue(viewer);
+    getPicks.mockResolvedValueOnce([
+      { entity: { id: "old", entity_type: "movie", slug: "old", title: "First Film" } },
+    ]).mockResolvedValueOnce([
+      { entity: { id: "replacement", entity_type: "tv_series", slug: "replacement", title: "Next Series" } },
+    ]).mockResolvedValueOnce([
+      { entity: { id: "old", entity_type: "movie", slug: "old", title: "First Film" } },
+    ]);
+    savePickFeedback.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({ action, undo_id: "saved-feedback" });
+    render(<HomePicksProvider><TasteBand /></HomePicksProvider>);
+    const card = (await screen.findByRole("link", { name: /First Film/ })).closest("li")!;
+    const controls = within(card);
+    const trigger = controls.getByRole("button", { name: "بازخورد برای First Film" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(controls.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(controls.getByRole("group")).toBeInTheDocument();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "به سلیقه‌ات می‌خورد" }));
+    expect(controls.queryByRole("group")).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(within(controls.getByRole("group")).getAllByRole("button")).toHaveLength(2);
+    const button = controls.getByRole("button", { name: label });
+    fireEvent.click(button);
+    expect(await screen.findByText(/بازخورد ثبت نشد/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /First Film/ })).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(await screen.findByRole("link", { name: /Next Series/ })).toBeInTheDocument();
+    expect(savePickFeedback).toHaveBeenLastCalledWith("viewer-token", "old", action);
+    expect(screen.queryByRole("link", { name: /First Film/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "برگرداندن" }));
+    expect(await screen.findByRole("link", { name: /First Film/ })).toBeInTheDocument();
+    expect(undoPickFeedback).toHaveBeenCalledWith("viewer-token", "old", action, "saved-feedback");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("shows only screen titles from related results and remembers watched picks for guests", async () => {
@@ -243,13 +293,19 @@ it("hydrates anonymous server markup before showing signed-in recommendations", 
 
   auth.mockReturnValue(viewer);
   getPicks.mockResolvedValue([
-    { entity: { id: "film", entity_type: "movie", slug: "personal-film", title: "Personal Film" } },
+    { entity: { id: "film", entity_type: "movie", slug: "personal-film", title: "Personal Film" }, reason_genres: ["mystery", "drama"], reason_title: { id: "favorite-id", title: "Favorite Film" } },
+    { entity: { id: "series", entity_type: "tv_series", slug: "personal-series", title: "Personal Series" }, reason_genres: ["comedy"] },
+    { entity: { id: "fallback", entity_type: "movie", slug: "fallback-film", title: "Fallback Film" } },
   ]);
   const onRecoverableError = vi.fn();
   const root = hydrateRoot(container, page, { onRecoverableError });
   try {
     await act(async () => {});
-    expect(container.querySelector("#taste-picks")).toHaveTextContent("Personal Film");
+    const tasteBand = within(container.querySelector<HTMLElement>("#taste-picks")!);
+    expect(tasteBand.getByRole("link", { name: "سلیقهٔ سینمایی من" })).toHaveAttribute("href", "/profile#my-taste");
+    expect(tasteBand.getByRole("link", { name: "آثار شبیه Favorite Film" })).toHaveAttribute("href", "/rankings?similar_to=favorite-id&similar_title=Favorite+Film");
+    expect(container).toContainElement(tasteBand.getByText("به خاطر ژانر کمدی"));
+    expect(container).toContainElement(tasteBand.getByText("بر اساس سلیقه‌ات"));
     expect(onRecoverableError).not.toHaveBeenCalled();
   } finally {
     act(() => root.unmount());

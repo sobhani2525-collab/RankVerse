@@ -481,6 +481,7 @@ export interface PredictedPick {
   match_score: number;
   /** The user's liked genre slugs this title has, strongest first. */
   reason_genres?: string[];
+  reason_title?: { id: string; title: string; title_fa?: string | null } | null;
   year?: number | null;
 }
 
