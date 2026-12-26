@@ -9,7 +9,6 @@ import HomeDiscovery from "@/components/home/HomeDiscovery";
 import { HomePicksProvider } from "@/components/home/HomePicks";
 import HomeBattleRows from "@/components/home/HomeBattleRows";
 import TasteBand from "@/components/home/TasteBand";
-import SimilarTasters from "@/components/home/SimilarTasters";
 import FeaturedBattleRun from "@/components/home/FeaturedBattleRun";
 import { getPublicFeaturedBattle } from "@/lib/tournament-server";
 import HomeLists from "@/components/home/HomeLists";
@@ -187,7 +186,6 @@ async function HomeSections({ moviePage }: { moviePage: ReturnType<typeof getRan
           <HomeFeaturedBattle />
         </Suspense>
       </section>
-      <SimilarTasters />
       <HomeLists featured={featuredList} initialPicked={featuredLists} />
       <BackToTop />
     </>

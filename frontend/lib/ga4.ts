@@ -12,6 +12,8 @@ const containerId = /^GTM-[A-Z0-9]+$/.test(requestedContainerId ?? "")
   : undefined;
 
 type AnalyticsEvent =
+  | ["taste_starter_start" | "taste_starter_complete"]
+  | ["taste_pick_open", { surface: "profile" | "home" }]
   | ["home_intent_click", { destination: string }]
   | ["radar_movie_click", { destination: string; placement: string }]
   | ["sign_up", { method: "email" | "google" }]

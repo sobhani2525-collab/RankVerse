@@ -10,16 +10,17 @@ it's a separate endpoint from GET /users/me/taste-dna rather than a field
 on that response.
 """
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.config import settings
 from app.modules.entities.models import Entity, EntityRanking, RelationshipEdge
+from app.modules.taste.models import UserDismissedPick
 from app.modules.taste.repository import TasteRepository
-from app.modules.users.models import UserFavorite, UserRating
+from app.modules.users.models import UserFavorite, UserRating, UserWatched
 
 
 # Battles are movie-vs-movie or tv-vs-tv only (see BattleService._validate_matchup);
@@ -41,6 +42,7 @@ FORMAT_BONUS = 6.0
 CANDIDATE_POOL_SIZE = 600
 
 FavoriteSignal = tuple[uuid.UUID, str, str | None]
+ExclusionSignal = tuple[uuid.UUID, bool]
 
 
 def favorite_genre_scores(favorites: tuple[FavoriteSignal, ...]) -> dict[str, float]:
@@ -54,14 +56,15 @@ def favorite_genre_scores(favorites: tuple[FavoriteSignal, ...]) -> dict[str, fl
 
 
 class PredictedPick:
-    __slots__ = ("entity", "match_score", "reason_genres")
+    __slots__ = ("entity", "match_score", "reason_genres", "reason_title")
 
-    def __init__(self, entity: Entity, match_score: float, reason_genres: list[str] | None = None):
+    def __init__(self, entity: Entity, match_score: float, reason_genres: list[str] | None = None, reason_title: Entity | None = None):
         self.entity = entity
         self.match_score = match_score
         # The user's liked genres this title has, strongest first -- the
         # "why" shown on the card.
         self.reason_genres = reason_genres or []
+        self.reason_title = reason_title
 
 
 # Points an already-picked title sharing a candidate's leading genre costs it,
@@ -108,6 +111,7 @@ class PredictedPicksService:
     async def get_predicted_picks(
         self, user_id: uuid.UUID, limit: int = 3,
         *, favorites: tuple[FavoriteSignal, ...] | None = None,
+        exclusions: tuple[ExclusionSignal, ...] | None = None,
     ) -> list[PredictedPick]:
         dimensions = await self.taste_repo.list_dimensions(
             user_id, dimension_type="genre"
@@ -129,6 +133,10 @@ class PredictedPicksService:
         if not dimension_scores:
             return []
         favorite_ids = {entity_id for entity_id, _, _ in favorites}
+        if exclusions is None:
+            exclusions = await self.exclusion_signals(user_id)
+        excluded_ids = favorite_ids | {entity_id for entity_id, _ in exclusions}
+        dismissed_ids = {entity_id for entity_id, dismissed in exclusions if dismissed}
     
         GenreEntity = aliased(Entity)
     
@@ -165,6 +173,22 @@ class PredictedPicksService:
             )
         ranking = func.greatest(0.0, func.least(100.0, EntityRanking.computed_score * RANKING_SCORE_SCALE))
         relevance = self.dimension_weight * affinity + self.ranking_weight * ranking
+        if dismissed_ids:
+            counts = await self.db.execute(
+                select(GenreEntity.slug, func.count(func.distinct(RelationshipEdge.from_entity_id)))
+                .select_from(RelationshipEdge)
+                .join(GenreEntity, GenreEntity.id == RelationshipEdge.to_entity_id)
+                .where(
+                    RelationshipEdge.from_entity_id.in_(dismissed_ids),
+                    RelationshipEdge.relation_type == "has_genre",
+                    GenreEntity.slug.in_(dimension_scores.keys()),
+                )
+                .group_by(GenreEntity.slug)
+            )
+            # A dismissal is weaker than a like, especially for broad genres.
+            penalties = {slug: min(12, count * (2 if slug in BROAD_GENRES else 4)) for slug, count in counts}
+            if penalties:
+                relevance = func.greatest(0.0, relevance - func.avg(case(penalties, value=GenreEntity.slug, else_=0)))
 
         stmt = (
             select(
@@ -195,19 +219,21 @@ class PredictedPicksService:
             .order_by(relevance.desc(), Entity.id)
             .limit(CANDIDATE_POOL_SIZE)
         )
-        if favorite_ids:
-            stmt = stmt.where(Entity.id.not_in(favorite_ids))
+        if excluded_ids:
+            stmt = stmt.where(Entity.id.not_in(excluded_ids))
     
         rows = (await self.db.execute(stmt)).all()
     
         scored = []
         top_genres: dict[uuid.UUID, str] = {}
         reasons: dict[uuid.UUID, list[str]] = {}
+        matching_genres: dict[uuid.UUID, set[str]] = {}
         for row in rows:
             match_score = round(float(row.relevance), 1)
             scored.append((row.entity_id, match_score))
+            matching_genres[row.entity_id] = set(row.genre_slugs)
             reasons[row.entity_id] = sorted(
-                set(row.genre_slugs),
+                matching_genres[row.entity_id],
                 key=lambda slug: (-dimension_scores[slug], slug in BROAD_GENRES, slug),
             )[:2]
             top_genres[row.entity_id] = reasons[row.entity_id][0]
@@ -218,8 +244,24 @@ class PredictedPicksService:
         if not top_scored:
             return []
     
-        # Load full Entity objects only for the final recommendations.
-        entity_ids = [entity_id for entity_id, _ in top_scored]
+        favorite_genres: dict[uuid.UUID, set[str]] = defaultdict(set)
+        for entity_id, _, genre in favorites:
+            if genre and entity_id not in dismissed_ids:
+                favorite_genres[entity_id].add(genre)
+
+        # A broad genre such as drama on its own is too weak to name a film.
+        source_ids: dict[uuid.UUID, uuid.UUID] = {}
+        for entity_id, _ in top_scored:
+            genres = matching_genres[entity_id]
+            matches = [(genres & liked_genres, liked_id) for liked_id, liked_genres in favorite_genres.items()]
+            best = max(
+                ((len(shared - BROAD_GENRES), len(shared), liked_id) for shared, liked_id in matches if shared - BROAD_GENRES),
+                default=None,
+            )
+            if best:
+                source_ids[entity_id] = best[2]
+
+        entity_ids = {entity_id for entity_id, _ in top_scored} | set(source_ids.values())
         entities_result = await self.db.execute(
             select(Entity).where(Entity.id.in_(entity_ids))
         )
@@ -228,10 +270,20 @@ class PredictedPicksService:
         }
     
         return [
-            PredictedPick(entity=entities_by_id[entity_id], match_score=score, reason_genres=reasons.get(entity_id))
+            PredictedPick(
+                entity=entities_by_id[entity_id], match_score=score, reason_genres=reasons[entity_id],
+                reason_title=entities_by_id.get(source_ids.get(entity_id)),
+            )
             for entity_id, score in top_scored
             if entity_id in entities_by_id
         ]
+
+    async def exclusion_signals(self, user_id: uuid.UUID) -> tuple[ExclusionSignal, ...]:
+        rows = await self.db.execute(union_all(
+            select(UserWatched.entity_id, literal(False)).where(UserWatched.user_id == user_id),
+            select(UserDismissedPick.entity_id, literal(True)).where(UserDismissedPick.user_id == user_id),
+        ))
+        return tuple(sorted((entity_id, dismissed) for entity_id, dismissed in rows))
 
     @staticmethod
     def _diversify(scored, top_genres, limit):

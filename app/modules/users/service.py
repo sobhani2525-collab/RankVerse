@@ -4,7 +4,8 @@ import uuid
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import delete
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -18,9 +19,12 @@ from app.core.security import (
     create_email_verification_token,
     decode_token,
 )
+from app.modules.entities.models import Entity
 from app.modules.entities.repository import EntityRepository
 from app.modules.ranking.service import RankingService
 from app.modules.taste.compute import ContributionStatsComputer
+from app.modules.taste.predicted_picks import CANDIDATE_ENTITY_TYPES
+from app.modules.users.models import UserFavorite
 from app.modules.taste import refresh as taste_refresh
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import UserCreate, UserLogin, TokenPair
@@ -277,6 +281,28 @@ class UserService:
 
     async def favorite_movie(self, user_id: uuid.UUID, entity_slug: str) -> bool:
         return await self.toggle_favorite(user_id, entity_slug, entity_type="movie")
+
+    async def add_taste_starter_favorites(self, user_id: uuid.UUID, entity_ids: list[uuid.UUID]) -> None:
+        if len(set(entity_ids)) != 3:
+            raise ValidationError("Choose three different movies or series")
+        valid = await self.db.scalars(
+            select(Entity.id).where(Entity.id.in_(entity_ids), Entity.entity_type.in_(CANDIDATE_ENTITY_TYPES))
+        )
+        if len(valid.all()) != 3:
+            raise ValidationError("Choose three existing movies or series")
+
+        inserted = await self.db.scalars(
+            insert(UserFavorite)
+            .values([{"user_id": user_id, "entity_id": entity_id} for entity_id in sorted(entity_ids)])
+            .on_conflict_do_nothing(constraint="uq_user_entity_favorite")
+            .returning(UserFavorite.entity_id)
+        )
+        changed = bool(inserted.all())
+        if changed:
+            await self._update_contribution_stats(user_id)
+        await self.db.commit()
+        if changed:
+            await taste_refresh.refresh(self.db, user_id)
 
     async def favorite_tv_series(self, user_id: uuid.UUID, entity_slug: str) -> bool:
         return await self.toggle_favorite(user_id, entity_slug, entity_type="tv_series")

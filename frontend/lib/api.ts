@@ -363,6 +363,24 @@ export async function getMyPredictedPicks(token: string, limit?: number): Promis
   return authFetch<PredictedPick[]>(`/users/me/predicted-picks${limit ? `?limit=${limit}` : ""}`, token);
 }
 
+export type PickFeedback = "watched" | "not_for_me";
+
+export function savePickFeedback(token: string, entityId: string, action: PickFeedback) {
+  return authFetch<{ action: PickFeedback; undo_id: string | null }>(`/users/me/predicted-picks/${encodeURIComponent(entityId)}/feedback`, token, {
+    method: "PUT", body: { action },
+  });
+}
+
+export function undoPickFeedback(token: string, entityId: string, action: PickFeedback, undoId: string) {
+  return authFetch<null>(`/users/me/predicted-picks/${encodeURIComponent(entityId)}/feedback/${encodeURIComponent(undoId)}?action=${action}`, token, { method: "DELETE" });
+}
+
+export function saveTasteStarter(token: string, entityIds: string[]) {
+  return authFetch<{ entity_ids: string[] }>("/users/me/taste-starter", token, {
+    method: "PUT", body: { entity_ids: entityIds },
+  });
+}
+
 function suggestedBattlePathFor(entityType: string, slug: string): string {
   return entityType === "tv_series"
     ? `/tv-series/${slug}/suggested-battle`

@@ -60,6 +60,12 @@ class TasteAnchorPublic(BaseModel):
     user_rating: int | None = None
 
 
+class PickReasonTitle(BaseModel):
+    id: uuid.UUID
+    title: str
+    title_fa: str | None = None
+
+
 class PredictedPickPublic(BaseModel):
     # Reuses TasteAnchorEntity's shape (id/slug/title/entity_type/poster_path)
     # -- same fields TastePredictedPicksCard needs as TasteAnchorsCard's row.
@@ -67,6 +73,7 @@ class PredictedPickPublic(BaseModel):
     match_score: float
     # Liked genre slugs this title has, strongest first (the card's "why").
     reason_genres: list[str] = []
+    reason_title: PickReasonTitle | None = None
     year: int | None = None
 
 
