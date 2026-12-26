@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { toFaDigits } from "@/lib/format-number";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -51,7 +50,6 @@ export default function FeaturedBattleRun({ battle, compact = false }: { battle:
 }
 
 function BattleRun({ battle, compact, next }: { battle: TournamentDetail; compact: boolean; next: () => void }) {
-  const [result, setResult] = useState<{ a: string; b: string; percent: number; total: number } | null>(null);
   const { getToken, isAuthenticated, loading: authLoading } = useAuth();
   const signedIn = !authLoading && isAuthenticated;
   const [champion, setChampion] = useState<string | null>(null);
@@ -75,22 +73,13 @@ function BattleRun({ battle, compact, next }: { battle: TournamentDetail; compac
     async (championId: string, challengerId: string, winner: Side) => {
       const token = getToken();
       if (!token) return;
-      setResult(null);
-      const response = await tournamentApi.pick(token, battle.slug, {
+      await tournamentApi.pick(token, battle.slug, {
         champion_id: championId,
         challenger_id: challengerId,
         winner_id: winner === "left" ? championId : challengerId,
       });
-      const { champion_votes: a, challenger_votes: b } = response;
-      if (compact && a != null && b != null && a + b > 0) {
-        const name = (id: string) => {
-          const item = items.find((entry) => entry.id === id)!;
-          return item.title_fa || item.title;
-        };
-        setResult({ a: name(championId), b: name(challengerId), percent: Math.round(100 * a / (a + b)), total: a + b });
-      }
     },
-    [getToken, battle.slug, compact, items]
+    [getToken, battle.slug]
   );
 
   return (
@@ -99,7 +88,6 @@ function BattleRun({ battle, compact, next }: { battle: TournamentDetail; compac
         <>
           <div className="mb-4 flex items-center justify-center gap-3 text-xs font-bold">
             <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-gold">نبرد سریع</span>
-            {battle.players_count != null && <span className="text-ink-dim">{toFaDigits(battle.players_count)} رأی‌دهنده</span>}
           </div>
           <h3 className="text-xl font-extrabold text-ink sm:text-2xl">{battle.title}</h3>
         </>
@@ -137,7 +125,7 @@ function BattleRun({ battle, compact, next }: { battle: TournamentDetail; compac
         onDone={setChampion}
         onNext={next}
         onSkipBattle={next}
-        extraDoneActions={
+        extraDoneActions={!compact && (
           <Link
             href={`/battles/${battle.slug}?view=results${champion ? `&mine=${encodeURIComponent(champion)}` : ""}`}
             className={DONE_ACTION}
@@ -147,24 +135,8 @@ function BattleRun({ battle, compact, next }: { battle: TournamentDetail; compac
             </svg>
             نتیجهٔ جمعی این نبرد
           </Link>
-        }
+        )}
       />
-      {compact && (
-        <div aria-live="polite" className="mx-auto mt-5 min-h-24 max-w-md border-t border-white/10 pt-4 text-xs text-ink-dim">
-          {signedIn && result ? (
-            <>
-              <p>نتیجهٔ جفت قبلی از {toFaDigits(result.total)} رأی</p>
-              <div className="my-2 flex justify-between gap-3 font-bold">
-                <span className="truncate text-gold">{result.a} · {toFaDigits(result.percent)}٪</span>
-                <span className="truncate text-teal">{result.b} · {toFaDigits(100 - result.percent)}٪</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-teal">
-                <div className="h-full origin-right bg-gold motion-safe:animate-[voteReveal_500ms_ease-out]" style={{ width: result.percent + "%" }} />
-              </div>
-            </>
-          ) : signedIn ? "بعد از انتخابت، درصد آرای این جفت رو می‌بینی." : "در حالت مهمان بازی می‌کنی. برای ثبت رأی و دیدن درصدها وارد شو."}
-        </div>
-      )}
     </div>
   );
 }

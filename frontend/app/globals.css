@@ -322,8 +322,3 @@
   .marquee-phrase { animation: none; }
   .marquee-phrase[data-first] { opacity: 1; }
 }
-
-@keyframes voteReveal {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}

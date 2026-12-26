@@ -259,7 +259,7 @@ export default function WinnerStaysBattle({
             </div>
           )}
 
-          {voted > 0 && getToken() && !error && <p className="text-sm text-teal">رأی‌هایت در رتبه‌بندی ثبت شد.</p>}
+          {!compact && voted > 0 && getToken() && !error && <p className="text-sm text-teal">رأی‌هایت در رتبه‌بندی ثبت شد.</p>}
           {error && <p className="text-xs text-gold">{error}</p>}
 
           <div className="flex w-full max-w-[18rem] flex-col gap-3">
@@ -348,7 +348,7 @@ export default function WinnerStaysBattle({
                     <BattlePoster item={item} sizes="(max-width: 768px) 45vw, 320px" zoom />
                     {pickAnim.picked === side && <PickMark phase={pickAnim.phase} />}
                   </span>
-                  {isChampion && streak > 0 && (
+                  {!compact && isChampion && streak > 0 && (
                     <span className="absolute start-3 top-3 rounded-full bg-bg/85 px-2 py-0.5 text-[11px] font-bold text-gold">
                       <span className="num">{toFaDigits(streak)}</span> برد
                     </span>

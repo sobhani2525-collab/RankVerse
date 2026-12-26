@@ -38,8 +38,9 @@ it.each([null, "viewer-token"])("keeps the selected poster for the next round (t
   expect(screen.getByRole("button", { name: "انتخاب Prisoners" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "انتخاب Se7en" })).not.toBeInTheDocument();
 
+  expect(screen.queryByText(/٪|درصد|نتیجهٔ جفت|رأی‌دهنده| برد$/)).not.toBeInTheDocument();
+  expect(screen.queryByText("برنده")).not.toBeInTheDocument();
   if (token) {
-    expect(screen.getByText(/Prisoners · ۷۵٪/)).toBeVisible();
     expect(pick).toHaveBeenCalledTimes(1);
     expect(pick).toHaveBeenCalledWith(token, battle.slug, {
       champion_id: "0",
@@ -72,6 +73,7 @@ it("shows the winner inside the existing play area and hides vote controls", asy
   fireEvent.click(choice);
   const badge = await screen.findByText("برنده", {}, { timeout: 3000 });
   expect(badge).toBeVisible();
+  expect(screen.queryByText(/نتیجهٔ جمعی|٪|درصد/)).not.toBeInTheDocument();
   expect(badge.closest(".absolute.inset-0")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^انتخاب / })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "نبرد بعدی" })).toBeVisible();
