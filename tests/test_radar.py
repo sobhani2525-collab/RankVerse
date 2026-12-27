@@ -18,7 +18,7 @@ def selected(config, pools):
 
 
 def test_mix_and_refill_without_duplicates():
-    assert selected(Config(), [FILMS, SERIES]) == [x for pair in zip(FILMS[:6], SERIES[:6]) for x in pair]
+    assert selected(Config(), [FILMS, SERIES]) == [x for i in range(4) for x in (FILMS[2*i], FILMS[2*i+1], SERIES[i])]
     assert selected(Config(), [[], SERIES]) == SERIES[:12]
     assert selected(Config(), [FILMS, []]) == FILMS[:12]
     assert selected(Config(), [FILMS[:1], SERIES]) == [FILMS[0], *SERIES[:11]]
@@ -35,7 +35,7 @@ def test_pins_expire_after_final_day_and_do_not_return_as_automatic_picks():
     assert auto[:2] == [SERIES[2], SERIES[1]]
     assert FILMS[2] not in auto
     assert len(set(auto)) == len(auto) == 12
-    assert sum(key in FILMS for key in auto) == 6
+    assert sum(key in FILMS for key in auto) == 8
     assert selected(Config(mode="manual", picks=picks), [FILMS, SERIES]) == [SERIES[2], SERIES[1]]
     assert selected(Config(mode="manual"), [FILMS, SERIES]) == []
 
@@ -111,9 +111,9 @@ async def test_public_auto_radar_prefers_actual_release_dates_and_balances_types
     assert response.status_code == 200
     data = response.json()["data"]
     assert [(row["entity_type"], row["slug"]) for row in data] == [
-        ("movie", "new-movie"), ("tv_series", "new-series"),
-        ("movie", "recent-movie"), ("tv_series", "recent-series"),
-        ("movie", "old-movie"), ("tv_series", "old-series"),
+        ("movie", "new-movie"), ("movie", "recent-movie"),
+        ("tv_series", "new-series"), ("movie", "old-movie"),
+        ("tv_series", "recent-series"), ("tv_series", "old-series"),
     ]
     legacy = (await client.get("/api/v1/radar")).json()["data"]
     assert [row["slug"] for row in legacy] == ["new-movie", "recent-movie", "old-movie"]
@@ -133,3 +133,42 @@ async def test_ingestion_invalidation_drops_local_radar_pool():
     assert await cache.get_or_set(CANDIDATE_CACHE_KEY, 300, new) == [["old"], []]
     invalidate_candidates()
     assert await cache.get_or_set(CANDIDATE_CACHE_KEY, 300, new) == [["new"], []]
+
+
+async def test_public_radar_recovers_voted_legacy_movies_without_release_dates(client, db_session):
+    from datetime import datetime, timedelta, timezone
+    from app.modules.entities.models import Entity
+
+    today = datetime.now(timezone(timedelta(hours=3, minutes=30))).date()
+    future = (today + timedelta(days=1)).isoformat()
+    current_year = today.year
+    rows = [
+        # Exact dates first within a year, even when the undated titles
+        # have more votes. Use a past date in that same year.
+        ("movie", "dated", {"release_date": today.isoformat()}),
+        *[("movie", f"legacy-{i}", {"year": current_year, "imdb_votes": 1000-i}) for i in range(11)],
+        ("movie", "future-date", {"year": current_year, "release_date": future, "imdb_votes": 10000}),
+        ("movie", "future-year", {"year": current_year + 1, "imdb_votes": 10000}),
+        ("movie", "year-only-future", {"year": current_year, "release_date": str(current_year+1), "imdb_votes": 10000}),
+        ("movie", "unvoted", {"year": current_year}),
+        ("movie", "weak-votes", {"year": current_year, "imdb_votes": 1}),
+        ("movie", "malformed", {"year": current_year, "release_date": "bad-date", "imdb_votes": 10000}),
+        ("movie", "prior-year-popular", {"year": current_year - 1, "imdb_votes": 999999}),
+        *[("tv_series", f"series-{i}", {"first_air_date": (today-timedelta(days=i)).isoformat()}) for i in range(6)],
+    ]
+    db_session.add_all([
+        Entity(entity_type=kind, title=slug, slug=slug,
+               attributes={"poster_path": "/poster.jpg", **attrs})
+        for kind, slug, attrs in rows
+    ])
+    await db_session.commit()
+    data = (await client.get("/api/v1/radar?include_tv=true")).json()["data"]
+    assert len({row["id"] for row in data}) == 12
+    movies = [row["slug"] for row in data if row["entity_type"] == "movie"]
+    series = [row["slug"] for row in data if row["entity_type"] == "tv_series"]
+    assert movies == ["dated", *[f"legacy-{i}" for i in range(7)]]
+    assert data[0]["release_date"] == today.isoformat()
+    assert all(row["release_date"] is None for row in data if row["slug"].startswith("legacy-"))
+    assert series == [f"series-{i}" for i in range(4)]
+    legacy = (await client.get("/api/v1/radar")).json()["data"]
+    assert [row["slug"] for row in legacy] == ["dated", *[f"legacy-{i}" for i in range(11)]]
