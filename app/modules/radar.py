@@ -1,18 +1,15 @@
 """Home radar. Cache candidate pools only, never editorial choices or expiry."""
-import asyncio
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import BigInteger, case, cast, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
-from app.core.cache import cached
+from app.core.cache import cache, cached
 from app.core.database import get_db, get_read_db
 from app.core.schemas import envelope
 from app.modules.admin.audit import AuditLogService
@@ -22,6 +19,9 @@ from app.modules.entities.models import Entity, EntityRanking
 
 router = APIRouter(tags=["radar"])
 LIMIT = 12
+TITLE_TYPES = ("movie", "tv_series")
+CANDIDATE_TTL = 300
+CANDIDATE_CACHE_KEY = "radar:latest-candidates:v2"
 TEHRAN = timezone(timedelta(hours=3, minutes=30))
 
 
@@ -36,111 +36,85 @@ class Config(BaseModel):
 
     @field_validator("picks")
     @classmethod
-    def unique_movies(cls, picks):
+    def unique_titles(cls, picks):
         if len({p.id for p in picks}) != len(picks):
-            raise ValueError("Duplicate radar movie")
+            raise ValueError("Duplicate radar title")
         return picks
 
 
-def select_movies(config: Config, movies: dict, pools: list, today: date) -> list:
-    # Expired pins must not immediately reappear via another pool.
+def select_titles(config: Config, titles: dict, pools: list, today: date) -> list:
+    """Preserve editorial order and expiry; balance remaining slots by title type."""
     blocked = {p.id for p in config.picks}
     result = []
     for pick in config.picks:
-        if pick.id in movies and (not pick.ends_on or pick.ends_on >= today):
-            result.append(dict(movies[pick.id], ends_on=pick.ends_on))
+        if pick.id in titles and (not pick.ends_on or pick.ends_on >= today):
+            result.append(dict(titles[pick.id], ends_on=pick.ends_on))
     if config.mode == "manual":
         return result
 
-    def append(pool, count):
-        for key in pool:
-            if len(result) >= LIMIT or not count:
-                break
-            if key in movies and key not in blocked:
-                blocked.add(key)
-                result.append(movies[key])
-                count -= 1
-
-    for pool, count in zip(pools, (5, 4, 3)):
-        append(pool, count)
-    for pool in pools:
-        append(pool, LIMIT)
+    # Each pool is ordered newest-first by the actual release/first-air date.
+    # Start with movies on ties, otherwise choose the underrepresented type.
+    # If one catalog runs out, fill from the other rather than leaving holes.
+    queues = [iter(pool) for pool in pools]
+    counts = [sum(t["entity_type"] == kind for t in result) for kind in TITLE_TYPES]
+    while len(result) < LIMIT:
+        for i in sorted(range(len(TITLE_TYPES)), key=lambda index: (counts[index], index)):
+            for key in queues[i]:
+                if key in titles and key not in blocked:
+                    blocked.add(key)
+                    result.append(titles[key])
+                    counts[i] += 1
+                    break
+            else:
+                continue
+            break
+        else:
+            break
     return result
 
 
-async def trending_ids():
-    if not settings.tmdb_api_key:
-        return []
-    try:
-        async with asyncio.timeout(2), httpx.AsyncClient() as client:
-            response = await client.get(
-                f"{settings.tmdb_base_url}/trending/movie/week",
-                params={"api_key": settings.tmdb_api_key},
-            )
-            response.raise_for_status()
-            return [str(item["id"]) for item in response.json()["results"]]
-    except (TimeoutError, httpx.HTTPError, KeyError, TypeError, ValueError):
-        return []
-
-
-def catalog(today):
-    attrs = Entity.attributes
-    released = attrs["release_date"].astext
-    year = attrs["year"].astext
-    return select(Entity.id).where(
-        Entity.entity_type == "movie",
-        attrs["poster_path"].astext.like("/_%"),
-        func.coalesce(released, year, "") <= today.isoformat(),
-    )
-
-
 async def candidates(db, today):
-    query = catalog(today)
+    # Use known release dates, not insertion timestamps or popularity. A
+    # year-only value is not evidence that a title has actually been released.
     attrs = Entity.attributes
-    year = attrs["year"].astext
     votes = attrs["external_vote_count"].astext
     popularity = case((votes.op("~")("^[0-9]{1,15}$"), cast(votes, BigInteger)), else_=0)
-    trending = await trending_ids()
-    by_external = dict((await db.execute(
-        query.add_columns(Entity.external_id).where(
-            Entity.external_source == "tmdb", Entity.external_id.in_(trending)
-        )
-    )).all())
-    position = {key: i for i, key in enumerate(trending)}
-    global_ids = sorted(by_external, key=lambda key: position[by_external[key]])
-    # Local fallback when TMDb is unreachable or the weekly chart is sparse.
-    recent = query.where(year >= str(today.year - 1), popularity > 0)
-    fallback = await db.scalars(recent.order_by(popularity.desc(), Entity.id).limit(36))
-    fresh = await db.scalars(recent.order_by(
-        func.coalesce(attrs["release_date"].astext, year).desc(), popularity.desc(), Entity.id
-    ).limit(36))
-    popular = await db.scalars(query.join(EntityRanking).where(
-        EntityRanking.total_votes > 0
-    ).order_by(EntityRanking.total_votes.desc(), Entity.id).limit(36))
-    reserve = await db.scalars(query.order_by(popularity.desc(), Entity.id).limit(36))
-    return [[str(i) for i in group] for group in (
-        global_ids + list(fallback), list(fresh), list(popular), list(reserve)
-    )]
+    pools = []
+    for kind, field in (("movie", "release_date"), ("tv_series", "first_air_date")):
+        released = attrs[field].astext
+        query = select(Entity.id).where(
+            Entity.entity_type == kind,
+            attrs["poster_path"].astext.like("/_%"),
+            released.op("~")(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+            released <= today.isoformat(),
+        ).order_by(released.desc(), popularity.desc(), Entity.id).limit(36)
+        pools.append([str(key) for key in await db.scalars(query)])
+    return pools
 
 
-async def load_movies(db, ids):
+def invalidate_candidates():
+    """Refresh this worker after an admin title sync; others catch up by TTL."""
+    cache.invalidate(CANDIDATE_CACHE_KEY)
+
+
+async def load_titles(db, ids):
     if not ids:
         return {}
     attrs = Entity.attributes
     rows = await db.execute(
-        select(Entity.id, Entity.slug, Entity.title, attrs["title_fa"].astext, attrs["year"],
-               attrs["poster_path"].astext, EntityRanking.computed_score).outerjoin(EntityRanking)
-        .where(Entity.entity_type == "movie", Entity.id.in_(ids))
+        select(Entity.id, Entity.entity_type, Entity.slug, Entity.title, attrs["title_fa"].astext,
+               attrs["year"], attrs["poster_path"].astext, EntityRanking.computed_score).outerjoin(EntityRanking)
+        .where(Entity.entity_type.in_(TITLE_TYPES), Entity.id.in_(ids))
     )
-    movies = {}
-    for key, slug, title, title_fa, year, poster, score in rows:
-        if not poster or not poster.startswith("/"):
+    titles = {}
+    for key, kind, slug, title, title_fa, year, poster, score in rows:
+        if not poster or not poster.startswith("/") or len(poster) < 2:
             continue
-        movies[key] = dict(
-            id=key, title=title_fa or title, slug=slug,
+        titles[key] = dict(
+            id=key, entity_type=kind, title=title_fa or title, slug=slug,
             year=year, poster_path=poster, score=score,
         )
-    return movies
+    return titles
 
 
 async def read_config(db):
@@ -149,31 +123,37 @@ async def read_config(db):
 
 
 @router.get("/radar")
-async def radar(db: AsyncSession = Depends(get_read_db)):
+async def radar(include_tv: bool = False, db: AsyncSession = Depends(get_read_db)):
     today = datetime.now(TEHRAN).date()
     config = await read_config(db)
     pools = []
     if config.mode == "auto":
-        raw = await cached("radar:candidates", 12 * 3600, lambda: candidates(db, today))
+        raw = await cached(CANDIDATE_CACHE_KEY, CANDIDATE_TTL, lambda: candidates(db, today))
         pools = [[UUID(key) for key in pool] for pool in raw]
+        if not include_tv:
+            pools[1] = []
     ids = {p.id for p in config.picks}.union(*pools)
-    movies = await load_movies(db, ids)
-    return envelope(data=select_movies(config, movies, pools, today))
+    titles = await load_titles(db, ids)
+    # Old frontend builds hard-code /movies/{slug}; protect their links during rollout.
+    if not include_tv:
+        titles = {key: title for key, title in titles.items() if title["entity_type"] == "movie"}
+    return envelope(data=select_titles(config, titles, pools, today))
 
 
 @router.get("/admin/radar")
 async def admin_radar(admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db)):
     config = await read_config(db)
-    movies = await load_movies(db, [p.id for p in config.picks])
-    return envelope(data={**config.model_dump(), "movies": list(movies.values())})
+    titles = await load_titles(db, [p.id for p in config.picks])
+    # Keep the existing response key for compatibility with the admin UI.
+    return envelope(data={**config.model_dump(), "movies": list(titles.values())})
 
 
 @router.put("/admin/radar")
 async def save_radar(payload: Config, request: Request, admin: AdminAccount = Depends(get_current_admin),
                      db: AsyncSession = Depends(get_db)):
-    movies = await load_movies(db, [p.id for p in payload.picks])
-    if len(movies) != len(payload.picks):
-        raise HTTPException(422, "فقط فیلم‌های دارای پوستر قابل انتخاب هستند.")
+    titles = await load_titles(db, [p.id for p in payload.picks])
+    if len(titles) != len(payload.picks):
+        raise HTTPException(422, "فقط فیلم‌ها و سریال‌های دارای پوستر قابل انتخاب هستند.")
     await db.execute(insert(RadarSettings).values(id=1, config={}).on_conflict_do_nothing())
     row = await db.get(RadarSettings, 1, with_for_update=True)
     before = row.config

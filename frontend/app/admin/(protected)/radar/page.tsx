@@ -12,6 +12,7 @@ export default function RadarAdmin() {
   const [config, setConfig] = useState<Selection>();
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<"movie" | "tv_series">("movie");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
@@ -37,16 +38,16 @@ export default function RadarAdmin() {
     if (!query.trim()) return;
     const timer = setTimeout(async () => {
       try {
-        const matches = await searchEntities(query.trim(), "movie", { signal: controller.signal });
+        const matches = await searchEntities(query.trim(), kind, { signal: controller.signal });
         if (controller.signal.aborted) return;
         setResults(matches);
-        if (!matches.length) setSearchStatus("فیلمی پیدا نشد.");
+        if (!matches.length) setSearchStatus("اثری پیدا نشد.");
       } catch {
         if (!controller.signal.aborted) setSearchStatus("جست‌وجو انجام نشد.");
       }
     }, 250);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [query]);
+  }, [query, kind]);
 
   function update(next: Selection) {
     setStatus("تغییرات ذخیره نشده‌اند.");
@@ -61,7 +62,7 @@ export default function RadarAdmin() {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(config),
       });
       setStatus(response.ok ? "تنظیمات ذخیره شد." : response.status === 422
-        ? "فیلم حذف‌شده یا بدون پوستر را از فهرست بردارید." : "ذخیره انجام نشد. دوباره تلاش کنید.");
+        ? "اثر حذف‌شده یا بدون پوستر را از فهرست بردارید." : "ذخیره انجام نشد. دوباره تلاش کنید.");
     } catch {
       setStatus("اتصال به سرور برقرار نشد.");
     } finally {
@@ -92,12 +93,19 @@ export default function RadarAdmin() {
           ))}
         </div>
         <p className="text-sm leading-7 text-ink-dim">
-          {mode === "auto" ? "فیلم‌های پین‌شده ابتدا نمایش داده می‌شوند. جای خالی هر ۱۲ ساعت از ترندها، تازه‌ها و محبوب‌های کاربران پر می‌شود."
-            : "فقط فیلم‌های انتخابی نمایش داده می‌شوند. اگر فهرست خالی باشد، رادار مخفی می‌شود."}
-          {" "}نمایش تا پایان تاریخ انتخابی به وقت تهران ادامه دارد. برای بازگشت فیلم منقضی‌شده به انتخاب خودکار، آن را از فهرست بردارید.
+          {mode === "auto" ? "آثار پین‌شده ابتدا نمایش داده می‌شوند. جای خالی از تازه‌ترین فیلم‌ها و سریال‌های منتشرشده، به‌صورت متعادل، پر می‌شود."
+            : "فقط آثار انتخابی نمایش داده می‌شوند. اگر فهرست خالی باشد، رادار مخفی می‌شود."}
+          {" "}نمایش تا پایان تاریخ انتخابی به وقت تهران ادامه دارد. برای بازگشت اثر منقضی‌شده به انتخاب خودکار، آن را از فهرست بردارید.
         </p>
-        <input type="search" maxLength={150} aria-label="جست‌وجوی فیلم" placeholder="نام فیلم را بنویسید" value={query}
-          onChange={event => setQuery(event.target.value)} className="w-full rounded-xl border border-border bg-bg p-3" />
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="نوع اثر" value={kind} onChange={event => setKind(event.target.value as "movie" | "tv_series")}
+            className="rounded-xl border border-border bg-bg p-3">
+            <option value="movie">فیلم</option>
+            <option value="tv_series">سریال</option>
+          </select>
+          <input type="search" maxLength={150} aria-label="جست‌وجوی اثر" placeholder="نام فیلم یا سریال را بنویسید" value={query}
+            onChange={event => setQuery(event.target.value)} className="min-w-0 flex-1 rounded-xl border border-border bg-bg p-3" />
+        </div>
         <p role="status">{searchStatus}</p>
         {results.map(movie => {
           const title = movie.title_fa || movie.title;
@@ -109,15 +117,15 @@ export default function RadarAdmin() {
                 update({ mode, picks: [...picks, { id: movie.id, ends_on: null }] });
                 setQuery("");
               }}>
-              + {title} {movie.year} {!movie.image_url && "بدون پوستر"}
+              + {title} ({movie.type === "tv_series" ? "سریال" : "فیلم"}) {movie.year} {!movie.image_url && "بدون پوستر"}
             </button>
           );
         })}
-        <h2 className="font-bold">{mode === "auto" ? "پین‌شده‌ها" : "فیلم‌های منتخب"} ({picks.length} از ۱۲)</h2>
+        <h2 className="font-bold">{mode === "auto" ? "پین‌شده‌ها" : "آثار منتخب"} ({picks.length} از ۱۲)</h2>
         <ol className="space-y-2">
           {picks.map((pick, index) => (
             <li key={pick.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3">
-              <strong className="me-auto">{index + 1}. {titles[pick.id] || "فیلم ناموجود"}</strong>
+              <strong className="me-auto">{index + 1}. {titles[pick.id] || "اثر ناموجود"}</strong>
               <label className="text-xs">پایان نمایش
                 <input type="date" dir="ltr" className="mx-2 min-h-11 rounded bg-bg p-1" value={pick.ends_on || ""}
                   onChange={event => update({ mode, picks: picks.map(p => p === pick ? { ...p, ends_on: event.target.value || null } : p) })} />

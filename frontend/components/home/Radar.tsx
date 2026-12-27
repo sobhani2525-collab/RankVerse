@@ -4,16 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { RadarMovie } from "@/lib/api";
+import { detailPathFor } from "@/lib/entity-routes";
 import { trackDiscovery } from "@/lib/discovery-analytics";
 import styles from "./Radar.module.css";
 
 const format = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1, useGrouping: false });
 
 function Poster({ movie, placement }: { movie: RadarMovie; placement: "hero" | "all" }) {
-  const href = `/movies/${movie.slug}`;
+  const kind = movie.entity_type ?? "movie";
+  const href = detailPathFor(kind, movie.slug)!;
   return (
     <Link href={href} prefetch={false} aria-label={movie.title} className={styles.poster}
-      onClick={() => trackDiscovery("Radar movie clicked", { destination: href, placement })}>
+      onClick={() => trackDiscovery(kind === "tv_series" ? "Radar series clicked" : "Radar movie clicked", { destination: href, placement })}>
       <Image src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt="" fill
         sizes={placement === "hero"
           ? "(min-width: 1024px) 140px, (min-width: 410px) 180px, 44vw"
@@ -21,7 +23,7 @@ function Poster({ movie, placement }: { movie: RadarMovie; placement: "hero" | "
       <span className={styles.caption}>
         <strong className="line-clamp-2" dir="auto">{movie.title}</strong>
         <span className="flex items-center justify-between gap-1 text-gold">
-          {movie.year && <span>{format.format(movie.year)}</span>}
+          <span>{kind === "tv_series" ? "سریال" : "فیلم"}{movie.year && ` · ${format.format(movie.year)}`}</span>
           {movie.score != null && (
             <span className="inline-flex items-center gap-0.5">
               <span className="sr-only">امتیاز</span>
@@ -107,8 +109,8 @@ export default function Radar({ movies }: { movies: RadarMovie[] }) {
         })}
         {count > 3 && (
           <>
-            <button type="button" aria-label="فیلم قبلی" className={styles.prev} onClick={() => move(-1)}>→</button>
-            <button type="button" aria-label="فیلم بعدی" className={styles.next} onClick={() => move(1)}>←</button>
+            <button type="button" aria-label="اثر قبلی" className={styles.prev} onClick={() => move(-1)}>→</button>
+            <button type="button" aria-label="اثر بعدی" className={styles.next} onClick={() => move(1)}>←</button>
             <button type="button" className={styles.pause} aria-label={paused ? "پخش خودکار" : "توقف خودکار"}
               onClick={() => setPaused(!paused)}>
               <svg aria-hidden="true" width="17" height="17" viewBox="0 0 16 16" fill="currentColor">
@@ -118,7 +120,7 @@ export default function Radar({ movies }: { movies: RadarMovie[] }) {
           </>
         )}
       </div>
-      <dialog ref={dialog} aria-label="همهٔ فیلم‌های روی رادار" className="m-auto max-h-[85dvh] w-[92%] max-w-2xl rounded-2xl border border-border bg-surface px-4 pb-5 text-ink backdrop:bg-black/75">
+      <dialog ref={dialog} aria-label="همهٔ فیلم‌ها و سریال‌های روی رادار" className="m-auto max-h-[85dvh] w-[92%] max-w-2xl rounded-2xl border border-border bg-surface px-4 pb-5 text-ink backdrop:bg-black/75">
         <div className="sticky top-0 z-10 flex items-center justify-between bg-surface py-2">
           <h3 className="font-display text-xl">روی رادار سینماگُزین</h3>
           <button type="button" className="min-h-11 px-3 text-gold" onClick={() => dialog.current?.close()}>بستن</button>

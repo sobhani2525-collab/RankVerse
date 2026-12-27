@@ -1194,6 +1194,8 @@ export async function toggleUserFollow(token: string, userId: string): Promise<{
 
 export interface RadarMovie {
   id: string;
+  // Older cached radar responses only contained movies.
+  entity_type?: "movie" | "tv_series";
   slug: string;
   title: string;
   year: number | null;
@@ -1203,5 +1205,5 @@ export interface RadarMovie {
 }
 
 export function getRadar() {
-  return fetchEnvelope<RadarMovie[]>("/radar", 300, ["home-radar"]);
+  return fetchEnvelope<RadarMovie[]>("/radar?include_tv=true", 300, ["home-radar"]);
 }

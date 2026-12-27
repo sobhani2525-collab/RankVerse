@@ -4,33 +4,40 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
-from app.modules.radar import Config, Pick, select_movies
+from app.modules.radar import Config, Pick, select_titles
 
 TODAY = date(2026, 6, 15)
 IDS = [UUID(int=i) for i in range(1, 41)]
-MOVIES = {key: {"id": key} for key in IDS}
+FILMS = IDS[:20]
+SERIES = IDS[20:]
+TITLES = {key: {"id": key, "entity_type": "movie" if key in FILMS else "tv_series"} for key in IDS}
 
 
 def selected(config, pools):
-    return [movie["id"] for movie in select_movies(config, MOVIES, pools, TODAY)]
+    return [title["id"] for title in select_titles(config, TITLES, pools, TODAY)]
 
 
 def test_mix_and_refill_without_duplicates():
-    pools = [IDS[:10], IDS[3:16], IDS[16:25]]
-    assert selected(Config(), pools) == IDS[:9] + IDS[16:19]
-    assert selected(Config(), [[], [], [], IDS]) == IDS[:12]
+    assert selected(Config(), [FILMS, SERIES]) == [x for pair in zip(FILMS[:6], SERIES[:6]) for x in pair]
+    assert selected(Config(), [[], SERIES]) == SERIES[:12]
+    assert selected(Config(), [FILMS, []]) == FILMS[:12]
+    assert selected(Config(), [FILMS[:1], SERIES]) == [FILMS[0], *SERIES[:11]]
 
 
 def test_pins_expire_after_final_day_and_do_not_return_as_automatic_picks():
     picks = [
-        Pick(id=IDS[22], ends_on=TODAY),
-        Pick(id=IDS[2], ends_on=date(2026, 6, 14)),
+        Pick(id=SERIES[2], ends_on=TODAY),
+        Pick(id=FILMS[2], ends_on=date(2026, 6, 14)),
         Pick(id=UUID(int=99)),
-        Pick(id=IDS[21]),
+        Pick(id=SERIES[1]),
     ]
-    assert selected(Config(picks=picks), [IDS]) == [IDS[22], IDS[21], *IDS[:2], *IDS[3:11]]
-    assert selected(Config(mode="manual", picks=picks), [IDS]) == [IDS[22], IDS[21]]
-    assert selected(Config(mode="manual"), [IDS]) == []
+    auto = selected(Config(picks=picks), [FILMS, SERIES])
+    assert auto[:2] == [SERIES[2], SERIES[1]]
+    assert FILMS[2] not in auto
+    assert len(set(auto)) == len(auto) == 12
+    assert sum(key in FILMS for key in auto) == 6
+    assert selected(Config(mode="manual", picks=picks), [FILMS, SERIES]) == [SERIES[2], SERIES[1]]
+    assert selected(Config(mode="manual"), [FILMS, SERIES]) == []
 
 
 @pytest.mark.parametrize("ids", [IDS[:13], [IDS[2], IDS[2]]])
@@ -49,7 +56,7 @@ async def test_editing_requires_admin_and_persists_order(client, db_session, aut
     assert (await client.put(url, headers=auth_headers, json={"mode": "manual"})).status_code == 401
     admin = AdminAccount(email="editor@example.org", password_hash="unused")
     films = [
-        Entity(entity_type="movie", title=f"Movie {i}", slug=f"film-{i}",
+        Entity(entity_type="tv_series" if i == 2 else "movie", title=f"Title {i}", slug=f"film-{i}",
                attributes={"poster_path": "/poster.jpg"} if i else {})
         for i in range(3)
     ]
@@ -62,5 +69,67 @@ async def test_editing_requires_admin_and_persists_order(client, db_session, aut
     picks.pop()
     assert (await client.put(url, headers=headers, json=data)).status_code == 200
     assert (await client.get(url, headers=headers)).json()["data"]["picks"] == picks
-    public = (await client.get("/api/v1/radar")).json()["data"]
+    public = (await client.get("/api/v1/radar?include_tv=true")).json()["data"]
     assert [film["id"] for film in public] == [pick["id"] for pick in picks]
+    assert [film["entity_type"] for film in public] == ["tv_series", "movie"]
+    legacy = (await client.get("/api/v1/radar")).json()["data"]
+    assert [film["id"] for film in legacy] == [picks[1]["id"]]
+    assert [film["entity_type"] for film in legacy] == ["movie"]
+
+async def test_public_auto_radar_prefers_actual_release_dates_and_balances_types(client, db_session):
+    from datetime import datetime, timedelta, timezone
+    from app.modules.entities.models import Entity
+
+    today = datetime.now(timezone(timedelta(hours=3, minutes=30))).date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    recent = (today - timedelta(days=5)).isoformat()
+    old = (today - timedelta(days=30)).isoformat()
+    future = (today + timedelta(days=1)).isoformat()
+    rows = [
+        ("movie", "recent-movie", {"release_date": recent}),
+        ("tv_series", "new-series", {"first_air_date": yesterday}),
+        ("movie", "new-movie", {"release_date": yesterday}),
+        ("tv_series", "recent-series", {"first_air_date": recent}),
+        # Inserted more recently, but older release dates must not win.
+        ("movie", "old-movie", {"release_date": old, "external_vote_count": 999999}),
+        ("tv_series", "old-series", {"first_air_date": old, "external_vote_count": 999999}),
+        ("movie", "future-movie", {"release_date": future}),
+        ("tv_series", "future-series", {"first_air_date": future}),
+        ("movie", "unknown-date", {"year": today.year}),
+        ("tv_series", "malformed-date", {"first_air_date": "2026"}),
+        ("person", "a-person", {"release_date": yesterday}),
+    ]
+    db_session.add_all([
+        Entity(entity_type=kind, title=slug, slug=slug,
+               attributes={"poster_path": "/poster.jpg", **attrs})
+        for kind, slug, attrs in rows
+    ])
+    db_session.add(Entity(entity_type="movie", title="no poster", slug="no-poster",
+                          attributes={"release_date": yesterday}))
+    await db_session.commit()
+    response = await client.get("/api/v1/radar?include_tv=true")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [(row["entity_type"], row["slug"]) for row in data] == [
+        ("movie", "new-movie"), ("tv_series", "new-series"),
+        ("movie", "recent-movie"), ("tv_series", "recent-series"),
+        ("movie", "old-movie"), ("tv_series", "old-series"),
+    ]
+    legacy = (await client.get("/api/v1/radar")).json()["data"]
+    assert [row["slug"] for row in legacy] == ["new-movie", "recent-movie", "old-movie"]
+    assert all(row["entity_type"] == "movie" for row in legacy)
+
+async def test_ingestion_invalidation_drops_local_radar_pool():
+    from app.core.cache import cache
+    from app.modules.radar import CANDIDATE_CACHE_KEY, invalidate_candidates
+
+    async def old():
+        return [["old"], []]
+
+    async def new():
+        return [["new"], []]
+
+    assert await cache.get_or_set(CANDIDATE_CACHE_KEY, 300, old) == [["old"], []]
+    assert await cache.get_or_set(CANDIDATE_CACHE_KEY, 300, new) == [["old"], []]
+    invalidate_candidates()
+    assert await cache.get_or_set(CANDIDATE_CACHE_KEY, 300, new) == [["new"], []]

@@ -21,6 +21,7 @@ from app.modules.daily_battle.tehran import utcnow
 from app.modules.entities.detail_cache import invalidate_title_detail
 from app.modules.entities.models import Entity
 from app.modules.entities.repository import EntityRepository
+from app.modules.radar import invalidate_candidates
 from app.modules.sync.service import SyncService
 
 CATALOG_TYPES = ("movie", "tv_series", "person", "genre")
@@ -232,6 +233,7 @@ class AdminIngestionService:
         )
         await self.db.commit()
         invalidate_title_detail(payload.entity_type, result["slug"])
+        invalidate_candidates()
         return IngestionSyncResult(
             id=result["id"], entity_type=payload.entity_type, title=result["title"], slug=result["slug"],
             created=not existed,
