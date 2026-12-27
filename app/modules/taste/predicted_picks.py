@@ -249,17 +249,9 @@ class PredictedPicksService:
             if genre and entity_id not in dismissed_ids:
                 favorite_genres[entity_id].add(genre)
 
-        # A broad genre such as drama on its own is too weak to name a film.
-        source_ids: dict[uuid.UUID, uuid.UUID] = {}
-        for entity_id, _ in top_scored:
-            genres = matching_genres[entity_id]
-            matches = [(genres & liked_genres, liked_id) for liked_id, liked_genres in favorite_genres.items()]
-            best = max(
-                ((len(shared - BROAD_GENRES), len(shared), liked_id) for shared, liked_id in matches if shared - BROAD_GENRES),
-                default=None,
-            )
-            if best:
-                source_ids[entity_id] = best[2]
+        source_ids = self._reason_source_ids(
+            [entity_id for entity_id, _ in top_scored], matching_genres, favorite_genres
+        )
 
         entity_ids = {entity_id for entity_id, _ in top_scored} | set(source_ids.values())
         entities_result = await self.db.execute(
@@ -277,6 +269,59 @@ class PredictedPicksService:
             for entity_id, score in top_scored
             if entity_id in entities_by_id
         ]
+
+    @staticmethod
+    def _reason_source_ids(
+        pick_ids: list[uuid.UUID],
+        matching_genres: dict[uuid.UUID, set[str]],
+        favorite_genres: dict[uuid.UUID, set[str]],
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        """Assign distinct, equally strong favorite references when possible.
+
+        Never name a weaker favorite just to avoid repetition. A broad-only
+        overlap or an already-used sole best reference falls back to the
+        existing genre explanation. Keep rankings and match scores intact.
+        """
+        options: dict[uuid.UUID, list[uuid.UUID]] = {}
+        for pick_id in pick_ids:
+            matches = []
+            for liked_id, liked_genres in favorite_genres.items():
+                shared = matching_genres[pick_id] & liked_genres
+                specific = len(shared - BROAD_GENRES)
+                if specific:
+                    matches.append(((specific, len(shared)), liked_id))
+            if matches:
+                best = max(strength for strength, _ in matches)
+                options[pick_id] = sorted(
+                    (liked_id for strength, liked_id in matches if strength == best),
+                    reverse=True,
+                )
+
+        # At most ten picks. Prefer a free reference; if needed, move an
+        # earlier pick to an equally strong alternative to avoid wasting a
+        # unique match. Stable UUID ordering makes repeated reads consistent.
+        source_owner: dict[uuid.UUID, uuid.UUID] = {}
+
+        def assign(pick_id: uuid.UUID, visited: set[uuid.UUID]) -> bool:
+            candidates = options.get(pick_id, [])
+            for liked_id in candidates:
+                if liked_id not in visited and liked_id not in source_owner:
+                    visited.add(liked_id)
+                    source_owner[liked_id] = pick_id
+                    return True
+            for liked_id in candidates:
+                if liked_id in visited:
+                    continue
+                visited.add(liked_id)
+                if assign(source_owner[liked_id], visited):
+                    source_owner[liked_id] = pick_id
+                    return True
+            return False
+
+        for pick_id in pick_ids:
+            assign(pick_id, set())
+
+        return {pick_id: liked_id for liked_id, pick_id in source_owner.items()}
 
     async def exclusion_signals(self, user_id: uuid.UUID) -> tuple[ExclusionSignal, ...]:
         rows = await self.db.execute(union_all(

@@ -9,7 +9,7 @@ import pytest
 
 from app.modules.entities.models import EntityRanking
 from app.modules.entities.repository import EntityRepository
-from app.modules.taste.predicted_picks import favorite_genre_scores
+from app.modules.taste.predicted_picks import PredictedPicksService, favorite_genre_scores
 from app.modules.taste.repository import TasteRepository
 from app.modules.users.repository import UserRepository
 
@@ -73,10 +73,79 @@ async def test_animation_and_music_favorites_beat_higher_ranked_generic_drama(
     recommendations = response.json()["data"]
     assert recommendations[0]["entity"]["slug"] == "animated-musical"
     assert recommendations[0]["reason_title"]["title"].startswith("Liked ")
-    assert next(pick for pick in recommendations if pick["entity"]["slug"] == "popular-drama")["reason_title"] is None
     assert {pick["entity"]["slug"] for pick in recommendations} == {
         "animated-musical", "music-biopic", "animated-film",
     }
+
+    # The broad-only result is fourth, so ask for four to test its reason.
+    response = await client.get("/api/v1/users/me/predicted-picks?limit=4", headers=auth_headers)
+    assert response.status_code == 200
+    expanded = response.json()["data"]
+    assert len(expanded) == 4
+    drama = next(pick for pick in expanded if pick["entity"]["slug"] == "popular-drama")
+    assert drama["reason_title"] is None
+    assert drama["reason_genres"] == ["drama"]
+
+
+def test_reason_sources_diversify_equal_matches_and_stay_stable():
+    a, b, c, x, y, z, extra = [UUID(int=i) for i in range(1, 8)]
+    favorites = {a: {"animation"}, b: {"animation"}, c: {"animation"}}
+    picks = [x, y, z, extra]
+    genres = {pick: {"animation"} for pick in picks}
+
+    sources = PredictedPicksService._reason_source_ids(picks, genres, favorites)
+    assert sources == {x: c, y: b, z: a}
+    assert PredictedPicksService._reason_source_ids(
+        picks, genres, dict(reversed(list(favorites.items())))
+    ) == sources
+
+
+def test_reason_sources_reserve_unique_best_match_without_weakening_it():
+    a, b, x, y, z, broad = [UUID(int=i) for i in range(1, 7)]
+    favorites = {a: {"animation", "comedy"}, b: {"animation", "family", "drama"}}
+    genres = {
+        x: {"animation"},
+        y: {"animation", "family", "drama"},
+        z: {"animation", "family"},
+        broad: {"comedy", "drama"},
+    }
+
+    # The highest UUID is equally strong for x but uniquely strongest for y.
+    # Reassign x to its equally strong alternative; do not link z to a weaker
+    # favorite once b is consumed, or name a title for broad genres alone.
+    assert PredictedPicksService._reason_source_ids(
+        [x, y, z, broad], genres, favorites
+    ) == {x: a, y: b}
+
+
+async def test_repeated_favorite_reason_falls_back_to_genre_and_is_stable(
+    client, db_session, test_user, auth_headers,
+):
+    entities = EntityRepository(db_session)
+    users = UserRepository(db_session)
+    animation = await _create_entity(entities, "genre", "Animation", "animation")
+    family = await _create_entity(entities, "genre", "Family", "family")
+    soul = await _create_entity(entities, "movie", "Soul", "soul")
+    await users.add_favorite(test_user.id, soul.id)
+    for genre in (animation, family):
+        await entities.create_relationship(soul.id, genre.id, "has_genre")
+    for idx in range(3):
+        title = await _create_entity(entities, "movie", f"Animated {idx}", f"animated-{idx}")
+        for genre in (animation, family):
+            await entities.create_relationship(title.id, genre.id, "has_genre")
+        await _set_score(db_session, title.id, 9.0 - idx * 0.1)
+    await db_session.commit()
+
+    endpoint = "/api/v1/users/me/predicted-picks"
+    response = await client.get(endpoint, headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert len(data) == 3
+    assert data[0]["reason_title"]["id"] == str(soul.id)
+    assert all(pick["reason_title"] is None for pick in data[1:])
+    assert all("animation" in pick["reason_genres"] for pick in data)
+    refreshed = await client.get(endpoint, headers=auth_headers)
+    assert refreshed.json()["data"] == data
 
 
 async def test_empty_state_with_no_qualifying_dimensions(client, db_session, test_user, auth_headers):

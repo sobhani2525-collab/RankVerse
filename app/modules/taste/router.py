@@ -153,7 +153,7 @@ async def my_predicted_picks(
     # a short per-user cache avoids repeating it. Live preferences also keep
     # results current when changes and reads reach different workers.
     data = await cached(
-        ("predicted-picks-v6", current_user.id, limit, favorites, exclusions),
+        ("predicted-picks-v7", current_user.id, limit, favorites, exclusions),
         settings.cache_ttl_lists,
         load,
     )

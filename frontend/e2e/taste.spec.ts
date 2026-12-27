@@ -16,7 +16,17 @@ test("a new viewer chooses three favorites and immediately receives suggestions"
   }
   await card.getByRole("button", { name: "دیدن پیشنهادها" }).click();
   await expect(card.getByRole("link", { name: "E2E Taste Delta" })).toBeVisible();
-  await expect(card.getByRole("link", { name: /آثار شبیه E2E Taste/ }).first()).toBeVisible();
+  const reasonLinks = card.getByRole("link", { name: /آثار شبیه E2E Taste/ });
+  await expect(reasonLinks).toHaveCount(2);
+  const linksBefore = await reasonLinks.evaluateAll(links => links.map(link => link.getAttribute("href")));
+  expect(new Set(linksBefore).size).toBe(2);
+  await page.reload();
+  await expect(reasonLinks).toHaveCount(2);
+  expect(await reasonLinks.evaluateAll(links => links.map(link => link.getAttribute("href")))).toEqual(linksBefore);
+  await page.goto("/");
+  const homeReasons = page.locator("#taste-picks").getByRole("link", { name: /آثار شبیه E2E Taste/ });
+  await expect(homeReasons).toHaveCount(2);
+  expect(await homeReasons.evaluateAll(links => links.map(link => link.getAttribute("href")))).toEqual(linksBefore);
 });
 
 test("an existing viewer can undo a mark, and a new mark survives reload", async ({ page, request }) => {
