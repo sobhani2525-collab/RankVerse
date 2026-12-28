@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import ListTicketCard from "@/components/lists/list-ticket-card";
+import WeeklyFeaturedListCard from "@/components/home/WeeklyFeaturedListCard";
 import { listSummaryToTicketCard } from "@/lib/entity-card-adapters";
 import ScrollRow from "@/components/ScrollRow";
-import { entityPosterUrl } from "@/lib/list-constellation";
-import { listHref } from "@/lib/list-url";
-import { toFaDigits } from "@/lib/format-number";
 import { LIST_TABS, ListTab, shuffle, withoutFeatured } from "@/lib/home-lists";
 import type { ListSummary } from "@/lib/types";
 
@@ -130,44 +127,7 @@ export default function HomeLists({ featured, initialPicked }: { featured: ListS
       <div className="mt-8 text-center">
         <Link href="/lists" className="text-sm text-teal hover:underline">مشاهدهٔ همهٔ فهرست‌ها ←</Link>
       </div>
-      {featured && <FeaturedCard list={featured} />}
+      {featured && <WeeklyFeaturedListCard list={featured} />}
     </section>
-  );
-}
-
-function FeaturedCard({ list }: { list: ListSummary }) {
-  const username = list.owner_username;
-  const href = listHref(list.slug);
-  const posters = list.preview_items.flatMap((item) => {
-    const src = entityPosterUrl(item, "w185");
-    return src ? [{ id: item.id, src }] : [];
-  }).slice(0, 3);
-
-  return (
-    <article className="mt-8 flex min-w-0 flex-wrap items-center justify-between gap-5 rounded-3xl border border-gold/25 bg-surface p-5 sm:p-6">
-      <div className="min-w-0">
-        <p className="text-sm font-bold text-gold">فهرست منتخب هفته</p>
-        <h3 className="mt-2 break-words text-xl font-extrabold leading-8 text-ink">{list.title}</h3>
-        {username && (
-          <Link href={`/profile/${encodeURIComponent(username)}`} className="inline-flex min-h-11 max-w-full items-center gap-1 text-sm text-ink underline decoration-gold/60 underline-offset-4 focus-visible:outline-gold">
-            <span className="shrink-0 text-muted">ساختهٔ</span>
-            <bdi className="min-w-0 break-words font-bold">{list.owner_display_name || `@${username}`}</bdi>
-          </Link>
-        )}
-        {list.item_count ? <p className="text-sm text-muted"><span className="num">{toFaDigits(list.item_count)}</span> عنوان</p> : null}
-        <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-gold px-4 text-sm font-extrabold text-bg focus-visible:outline-gold">
-          دیدن فهرست
-        </Link>
-      </div>
-      {posters.length > 0 && (
-        <div className="flex gap-2" aria-hidden="true">
-          {posters.map(({ id, src }) => (
-            <div key={id} className="relative aspect-[2/3] w-14 overflow-hidden rounded-xl bg-bg sm:w-20">
-              <Image src={src} alt="" fill sizes="(min-width: 640px) 80px, 56px" className="object-cover" />
-            </div>
-          ))}
-        </div>
-      )}
-    </article>
   );
 }
