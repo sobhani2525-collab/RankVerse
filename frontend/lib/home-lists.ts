@@ -3,8 +3,8 @@ import type { FeaturedListSummary, ListSummary } from "@/lib/types";
 export type ListTab = "foryou" | "fresh" | "picked";
 
 export const LIST_TABS: { key: ListTab; label: string }[] = [
-  { key: "foryou", label: "پیشنهادی برای تو" },
-  { key: "fresh", label: "تازه" },
+  { key: "foryou", label: "محبوب‌ها" },
+  { key: "fresh", label: "تازه‌ها" },
   { key: "picked", label: "برگزیده‌ها" },
 ];
 

@@ -77,23 +77,25 @@ export default function Radar({ movies }: { movies: RadarMovie[] }) {
   }, [paused, hover, count]);
 
   if (!count) return null;
+  const currentIndex = ((offset % count) + count) % count;
+  const current = active[currentIndex];
   const move = (delta: number) => {
     setPaused(true);
     setOffset(value => (value + delta + count) % count);
   };
 
   return (
-    <section data-radar aria-label="روی رادار سینماگُزین" className={styles.radar}
+    <section data-radar aria-label="تازه‌های سینماگُزین" className={styles.radar}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onFocusCapture={event => { if (event.target.closest("a,dialog")) setPaused(true); }}>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 py-1">
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-gold">
           <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="M12 12 21 3" /><circle cx="12" cy="12" r="1" />
         </svg>
-        <h2 className="font-display text-lg text-ink sm:text-xl">روی رادار سینماگُزین</h2>
-        <span className="h-px flex-1 bg-gradient-to-l from-gold/60 to-transparent" />
+        <h2 className="min-w-0 flex-1 text-[17px] font-black text-ink sm:text-xl">تازه‌های سینماگُزین</h2>
+        <span className="shrink-0 rounded-full border border-violet-light/25 bg-violet/10 px-2.5 py-1 text-[11px] font-bold text-ink-dim"><span className="num">{format.format(count)}</span> اثر</span>
         {count > 3 && (
-          <button type="button" onClick={() => { setPaused(true); dialog.current?.showModal(); }} className="min-h-11 px-1 text-sm font-bold text-gold hover:text-ink">
+          <button type="button" onClick={() => { setPaused(true); dialog.current?.showModal(); }} className="min-h-11 shrink-0 px-1 text-xs font-bold text-gold hover:text-ink sm:text-sm">
             همه ←
           </button>
         )}
@@ -107,8 +109,18 @@ export default function Radar({ movies }: { movies: RadarMovie[] }) {
             </div>
           );
         })}
+      </div>
+      <div className={styles.controls}>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-extrabold text-ink" dir="auto">{current.title}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
+            <span className="rounded-full border border-violet-light/25 bg-violet/10 px-2 py-0.5 text-violet-light">{current.entity_type === "tv_series" ? "سریال" : "فیلم"}</span>
+            {current.year && <span className="num">{format.format(current.year)}</span>}
+          </p>
+        </div>
         {count > 3 && (
-          <>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="num px-1 text-xs text-ink-dim">{format.format(currentIndex + 1)} / {format.format(count)}</span>
             <button type="button" aria-label="اثر قبلی" className={styles.prev} onClick={() => move(-1)}>→</button>
             <button type="button" aria-label="اثر بعدی" className={styles.next} onClick={() => move(1)}>←</button>
             <button type="button" className={styles.pause} aria-label={paused ? "پخش خودکار" : "توقف خودکار"}
@@ -117,7 +129,7 @@ export default function Radar({ movies }: { movies: RadarMovie[] }) {
                 <path d={paused ? "M4 2v12l10-6Z" : "M3 2h3v12H3zm7 0h3v12h-3z"} />
               </svg>
             </button>
-          </>
+          </div>
         )}
       </div>
       <dialog ref={dialog} aria-label="همهٔ فیلم‌ها و سریال‌های روی رادار" className="m-auto max-h-[85dvh] w-[92%] max-w-2xl rounded-2xl border border-border bg-surface px-4 pb-5 text-ink backdrop:bg-black/75">

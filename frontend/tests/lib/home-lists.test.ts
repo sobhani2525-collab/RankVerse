@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { discoverQueryFor, weeklyFeaturedList, withoutFeatured } from "@/lib/home-lists";
+import { LIST_TABS, discoverQueryFor, weeklyFeaturedList, withoutFeatured } from "@/lib/home-lists";
 import type { FeaturedListSummary, ListSummary } from "@/lib/types";
 
 const l = (slug: string) => ({ slug }) as ListSummary;
 
 describe("discoverQueryFor", () => {
+  it("labels the three public tabs accurately rather than implying personalization", () => {
+    expect(LIST_TABS).toEqual([
+      { key: "foryou", label: "محبوب‌ها" },
+      { key: "fresh", label: "تازه‌ها" },
+      { key: "picked", label: "برگزیده‌ها" },
+    ]);
+  });
   it("uses a smaller popular pool for homepage recommendations", () => {
     expect(discoverQueryFor("fresh")).toEqual({ sort: "newest", page_size: 20 });
     expect(discoverQueryFor("foryou")).toEqual({ sort: "popular", page_size: 8 });

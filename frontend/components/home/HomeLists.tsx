@@ -62,26 +62,27 @@ export default function HomeLists({ featured, initialPicked }: { featured: ListS
 
   return (
     <section ref={sectionRef} className="mx-auto max-w-7xl px-6 py-14" aria-label="فهرست‌ها">
-      <h2 className="mb-6 text-2xl font-extrabold text-ink">فهرست‌ها</h2>
-
-      <div role="tablist" aria-label="دسته‌بندی فهرست‌ها" className="mb-6 mt-8 flex gap-2 overflow-x-auto">
-        {LIST_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => {
-              setNearLists(true);
-              setTab(t.key);
-            }}
-            className={`min-h-11 shrink-0 rounded-full border px-5 text-sm font-semibold focus-visible:outline-gold ${
-              tab === t.key ? "border-[#a99bff] bg-[#a99bff] text-[#0b0d1c]" : "border-[#2a2f5c] text-[#c4c8e6] hover:border-[#a99bff]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mb-5 flex min-w-0 flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-xl font-extrabold text-ink sm:text-2xl">فهرست‌ها</h2>
+        <div role="tablist" aria-label="دسته‌بندی فهرست‌ها" className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
+          {LIST_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => {
+                setNearLists(true);
+                setTab(t.key);
+              }}
+              className={`min-h-11 min-w-0 rounded-full border px-2 text-sm font-semibold sm:px-5 focus-visible:outline-gold ${
+                tab === t.key ? "border-[#a99bff] bg-[#a99bff] text-[#0b0d1c]" : "border-[#2a2f5c] text-[#c4c8e6] hover:border-[#a99bff]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {failedTab === tab ? (

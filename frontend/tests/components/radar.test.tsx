@@ -59,3 +59,15 @@ it("shows both type labels and routes each poster to the right detail page", () 
   expect(within(screen.getByRole("link", { name: "Movie 0" })).getByText(/^فیلم ·/)).toBeInTheDocument();
   expect(within(screen.getByRole("link", { name: "Movie 1" })).getByText(/^سریال ·/)).toBeInTheDocument();
 });
+
+it("updates the centered film metadata and position with manual navigation", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  render(<Radar movies={movies} />);
+  expect(screen.getByText("Movie 0", { selector: "p" })).toBeInTheDocument();
+  expect(screen.getByText("۱ / ۵")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "اثر بعدی" }));
+  expect(screen.getByText("Movie 1", { selector: "p" })).toBeInTheDocument();
+  expect(screen.getByText("۲ / ۵")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "اثر قبلی" }));
+  expect(screen.getByText("Movie 0", { selector: "p" })).toBeInTheDocument();
+});

@@ -73,7 +73,7 @@ export default function HomeDiscovery({ children }: { children: React.ReactNode 
       <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-8">
         <section aria-labelledby="home-discovery-title" className="group relative isolate rounded-3xl border border-violet-light/25 bg-[#101329] px-3 pt-5 pb-2 sm:px-7 sm:pt-7 sm:pb-3">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
-            <div className="absolute inset-0 bg-[url('/cinema-galaxy-mobile.webp')] bg-cover bg-left bg-no-repeat opacity-25 blur-sm lg:bg-[url('/cinema-galaxy.webp')] lg:opacity-100 lg:blur-none lg:group-has-[[data-radar]]:bg-[length:100%_auto] lg:group-has-[[data-radar]]:bg-[position:left_0_top_-3rem] xl:group-has-[[data-radar]]:bg-[position:left_0_top_-5rem] lg:group-has-[[data-radar]]:[mask-image:linear-gradient(black_30%,transparent_58%)]" />
+            <div className="absolute inset-0 bg-[url('/cinema-galaxy-mobile.webp')] bg-cover bg-left bg-no-repeat opacity-25 blur-sm lg:bg-[url('/cinema-galaxy.webp')] lg:opacity-100 lg:group-has-[[data-radar]]:opacity-45 lg:blur-none lg:group-has-[[data-radar]]:bg-[length:100%_auto] lg:group-has-[[data-radar]]:bg-[position:left_0_top_-3rem] xl:group-has-[[data-radar]]:bg-[position:left_0_top_-5rem] lg:group-has-[[data-radar]]:[mask-image:linear-gradient(black_30%,transparent_58%)]" />
             <div className="absolute inset-0 bg-gradient-to-l from-[#101329] via-[#101329]/80 to-transparent" />
           </div>
           <div className="relative mx-auto max-w-xl lg:max-w-none">
