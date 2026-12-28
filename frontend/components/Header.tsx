@@ -48,6 +48,7 @@ export default function Header() {
   }, [token, isAuthenticated]);
   const { openLoginModal } = useAuthGate();
   const pathname = usePathname();
+  const isHome = pathname === "/";
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -72,6 +73,18 @@ export default function Header() {
     if (href !== `/#${GRAPH_SECTION_ID}` || pathname !== "/" || !document.getElementById(GRAPH_SECTION_ID)) return;
     e.preventDefault();
     scrollToGraph();
+  }
+
+  function onSearchClick() {
+    if (isHome) {
+      const heroSearch = document.getElementById("home-discovery-search");
+      if (heroSearch instanceof HTMLInputElement) {
+        setSearchOpen(false);
+        heroSearch.focus();
+        return;
+      }
+    }
+    setSearchOpen((open) => !open);
   }
 
   return (
@@ -105,18 +118,22 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Below md the box is hidden until the magnifier is tapped, then drops to its own full-width row. */}
-        <SearchBox
-          className={`order-last w-full min-w-0 lg:order-none lg:block lg:w-auto lg:flex-1 ${searchOpen ? "" : "hidden"}`}
-        />
+        {/* Home already has a large search in its hero; keep one search field.
+            The magnifier focuses it and falls back to the header field if absent. */}
+        {(!isHome || searchOpen) && (
+          <SearchBox
+            className={`order-last w-full min-w-0 lg:order-none lg:block lg:w-auto lg:flex-1 ${searchOpen ? "" : "hidden"}`}
+          />
+        )}
 
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setSearchOpen((o) => !o)}
-            aria-expanded={searchOpen}
+            onClick={onSearchClick}
+            aria-expanded={isHome && !searchOpen ? undefined : searchOpen}
+            aria-controls={isHome && !searchOpen ? "home-discovery-search" : undefined}
             aria-label={searchOpen ? "بستن جستجو" : "جستجو"}
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-ink transition hover:border-gold/40 lg:hidden ${searchOpen ? "border-gold/40" : "border-border"}`}
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-ink transition hover:border-gold/40 ${isHome ? "" : "lg:hidden"} ${searchOpen ? "border-gold/40" : "border-border"}`}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />

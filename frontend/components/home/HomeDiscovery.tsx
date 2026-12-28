@@ -81,7 +81,7 @@ export default function HomeDiscovery({ children }: { children: React.ReactNode 
               <h1 id="home-discovery-title" className="text-balance font-display text-2xl leading-tight text-ink sm:text-4xl">دنیای سینما رو به سبک خودت کشف کن</h1>
               <p className="mt-1 text-sm leading-6 text-ink-dim sm:text-base">فیلم پیدا کن، ارتباطات سینمایی رو کشف کن و فهرست محبوب‌هات رو بساز.</p>
               <SearchBox scope={similar ? "screen" : "discovery"} className="relative z-10 mt-4 w-full rounded-lg ring-1 ring-violet-light/40"
-                inputRef={input}
+                inputRef={input} inputId="home-discovery-search"
                 placeholder={similar ? "اسم فیلم یا سریالی که دوست داشتی رو بنویس" : "نام فیلم، سریال، بازیگر یا کارگردان"}
                 onSelect={similar ? (item) => router.push(similarRankingsHref({ id: item.id, title: displayTitle(item) })) : undefined}
               />

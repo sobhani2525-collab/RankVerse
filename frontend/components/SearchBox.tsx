@@ -24,9 +24,10 @@ const ROUTE_BY_TYPE: Record<string, string> = {
   track: "/track",
 };
 
-export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelect, inputRef, placeholder }: {
+export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelect, inputRef, placeholder, inputId: providedInputId }: {
   className?: string;
   inputRef?: React.Ref<HTMLInputElement>;
+  inputId?: string;
   placeholder?: string;
   scope?: "discovery" | "screen" | "galaxy";
   onSelect?: (result: SearchResult) => void;
@@ -37,7 +38,8 @@ export default function SearchBox({ className = "min-w-0 flex-1", scope, onSelec
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const inputId = useId();
+  const generatedInputId = useId();
+  const inputId = providedInputId ?? generatedInputId;
   const router = useRouter();
 
   useEffect(() => {
