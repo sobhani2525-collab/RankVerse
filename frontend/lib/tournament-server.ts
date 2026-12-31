@@ -19,10 +19,10 @@ export async function getPublicBattle(slug: string): Promise<TournamentDetail | 
   }
 }
 
-/** One active public battle selected from the admin-featured pool, or null when none is available. */
+/** The admin-selected quick battle, falling back to the random featured pool. */
 export async function getPublicFeaturedBattle(): Promise<TournamentDetail | null> {
   try {
-    const res = await fetch(`${API_BASE}/battles/featured/random`, {
+    const res = await fetch(`${API_BASE}/battles/quick`, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(8000),
     });

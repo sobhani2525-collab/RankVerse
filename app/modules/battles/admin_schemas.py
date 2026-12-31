@@ -16,6 +16,7 @@ class AdminBattleRow(BaseModel):
     visibility: str
     is_official: bool
     is_featured: bool
+    is_quick: bool
     featured_order: int | None
     is_hidden_from_discovery: bool
     curation_note: str | None
@@ -26,6 +27,7 @@ class AdminBattleRow(BaseModel):
 
 class AdminBattleUpdate(BaseModel):
     is_featured: bool | None = None
+    is_quick: bool | None = None
     featured_order: int | None = None
     is_hidden_from_discovery: bool | None = None
     is_official: bool | None = None

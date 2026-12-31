@@ -47,6 +47,15 @@ async def admin_featured_battles(
     return envelope(data=[r.model_dump(mode="json") for r in rows])
 
 
+@router.get("/quick")
+async def admin_quick_battle(
+    _admin: AdminAccount = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    row = await AdminBattleService(db).quick()
+    return envelope(data=row.model_dump(mode="json") if row else None)
+
+
 @router.post("/featured/reorder")
 async def admin_reorder_featured_battles(
     payload: AdminBattleFeaturedReorder,

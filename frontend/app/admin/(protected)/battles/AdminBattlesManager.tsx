@@ -9,11 +9,13 @@ interface AdminBattleRow {
   title: string;
   creator_username: string | null;
   entity_type: string;
+  mode: string;
   bracket_size: number;
   status: string;
   visibility: string;
   is_official: boolean;
   is_featured: boolean;
+  is_quick: boolean;
   featured_order: number | null;
   is_hidden_from_discovery: boolean;
   curation_note: string | null;
@@ -29,7 +31,7 @@ interface Envelope<T> {
 }
 
 const PAGE_SIZE = 30;
-const TYPE_LABEL: Record<string, string> = { movie: "فیلم", tv_series: "سریال" };
+const TYPE_LABEL: Record<string, string> = { movie: "فیلم", tv_series: "سریال", mixed: "ترکیبی" };
 const STATUS_LABEL: Record<string, string> = { active: "فعال", completed: "پایان‌یافته", archived: "بایگانی‌شده" };
 
 async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {
@@ -66,6 +68,7 @@ export function AdminBattlesManager() {
   const [rows, setRows] = useState<AdminBattleRow[]>([]);
   const [total, setTotal] = useState(0);
   const [featured, setFeatured] = useState<AdminBattleRow[]>([]);
+  const [quick, setQuick] = useState<AdminBattleRow | null>(null);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -87,10 +90,15 @@ export function AdminBattlesManager() {
     if (onlyHidden) qs.set("hidden", "true");
     if (onlyOfficial) qs.set("official", "true");
     try {
-      const [list, feat] = await Promise.all([call<AdminBattleRow[]>(`?${qs.toString()}`), call<AdminBattleRow[]>("/featured")]);
+      const [list, feat, selected] = await Promise.all([
+        call<AdminBattleRow[]>(`?${qs.toString()}`),
+        call<AdminBattleRow[]>("/featured"),
+        call<AdminBattleRow | null>("/quick"),
+      ]);
       setRows(list.data);
       setTotal(list.meta?.total ?? 0);
       setFeatured(feat.data);
+      setQuick(selected.data);
     } catch (err) {
       setNotice({ ok: false, text: err instanceof Error ? err.message : "خطا در دریافت نبردها" });
     } finally {
@@ -144,9 +152,26 @@ export function AdminBattlesManager() {
       )}
 
       <section className="rounded-xl border border-border bg-surface p-5">
+        <h2 className="text-base font-bold text-ink">نبرد سریع صفحهٔ اصلی</h2>
+        <p className="mt-2 text-sm text-muted">از جدول پایین یک نبرد فعال و عمومی را برای شروع انتخاب کنید.</p>
+        {quick ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/40 bg-gold/5 px-3 py-2">
+            <Link href={`/battles/${quick.slug}`} target="_blank" className="font-bold text-gold hover:underline">{quick.title}</Link>
+            <button type="button" disabled={busyId !== null || loading}
+              onClick={() => patch(quick, { is_quick: false }, "انتخاب دستی نبرد سریع برداشته شد")}
+              className="rounded border border-border px-3 py-1 text-sm text-muted hover:text-gold disabled:opacity-40">
+              بازگشت به انتخاب تصادفی
+            </button>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-gold">{loading ? "در حال دریافت…" : "انتخاب تصادفی از نبردهای برگزیده"}</p>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-border bg-surface p-5">
         <h2 className="text-base font-bold text-ink">برگزیده‌های فعلی</h2>
         {featured.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">نبرد برگزیده‌ای نیست؛ بخش «بگذار فیلم‌ها بجنگند» صفحهٔ اصلی نبرد موضوعی خودکار را نشان می‌دهد.</p>
+          <p className="mt-3 text-sm text-muted">نبرد برگزیده‌ای نیست.</p>
         ) : (
           <ol className="mt-3 space-y-2">
             {featured.map((f, i) => (
@@ -199,6 +224,7 @@ export function AdminBattlesManager() {
                 <th className="px-3 py-2">مشارکت</th>
                 <th className="px-3 py-2">دنبال‌کننده</th>
                 <th className="px-3 py-2">تاریخ</th>
+                <th className="px-3 py-2">نبرد سریع</th>
                 <th className="px-3 py-2">برگزیده</th>
                 <th className="px-3 py-2">رسمی</th>
                 <th className="px-3 py-2">پنهان از کشف</th>
@@ -210,6 +236,8 @@ export function AdminBattlesManager() {
               {rows.map((row) => {
                 const note = notes[row.id] ?? row.curation_note ?? "";
                 const busy = busyId === row.id;
+                const canSelectQuick = row.mode === "pool" && row.status === "active" &&
+                  row.visibility === "public" && !row.is_hidden_from_discovery;
                 return (
                   <tr key={row.id} className="border-b border-border/60 last:border-0">
                     <td className="max-w-[240px] px-3 py-2">
@@ -222,6 +250,13 @@ export function AdminBattlesManager() {
                     <td className="num px-3 py-2">{toFaDigits(row.players_count)}</td>
                     <td className="num px-3 py-2">{toFaDigits(row.follower_count)}</td>
                     <td className="px-3 py-2 text-xs text-muted">{new Date(row.created_at).toLocaleDateString("fa-IR")}</td>
+                    <td className="px-3 py-2">
+                      <button type="button" disabled={busyId !== null || loading || row.is_quick || !canSelectQuick}
+                        onClick={() => patch(row, { is_quick: true }, "نبرد سریع صفحهٔ اصلی انتخاب شد")}
+                        className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-bold ${row.is_quick ? "border-gold/50 bg-gold/15 text-gold" : "border-border text-muted hover:border-gold/40 disabled:opacity-40"}`}>
+                        {row.is_quick ? "✓ انتخاب شده" : "انتخاب نبرد سریع"}
+                      </button>
+                    </td>
                     <td className="px-3 py-2">
                       <Switch on={row.is_featured} busy={busy} tone="border-gold/50 bg-gold/15 text-gold" label={["★ برگزیده", "برگزیده کن"]}
                         onClick={() => patch(row, { is_featured: !row.is_featured }, row.is_featured ? "از برگزیده‌ها برداشته شد" : "نبرد برگزیده شد")} />
@@ -253,7 +288,7 @@ export function AdminBattlesManager() {
                 );
               })}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={12} className="px-3 py-10 text-center text-muted">نبردی پیدا نشد.</td></tr>
+                <tr><td colSpan={13} className="px-3 py-10 text-center text-muted">نبردی پیدا نشد.</td></tr>
               )}
             </tbody>
           </table>

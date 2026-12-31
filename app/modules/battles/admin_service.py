@@ -19,7 +19,7 @@ from app.modules.admin.models import AdminAccount
 from app.modules.users.models import User
 
 from .admin_schemas import AdminBattleRow, AdminBattleUpdate
-from .tournament_models import Battle, BattleFollow, BattlePick
+from .tournament_models import Battle, BattleFollow, BattleParticipant, BattlePick
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ def _row(battle: Battle, creator_username: str | None, players: int, followers: 
         id=battle.id, slug=battle.slug, title=battle.title, creator_username=creator_username,
         entity_type=battle.entity_type, mode=battle.mode, bracket_size=battle.bracket_size,
         status=battle.status, visibility=battle.visibility, is_official=battle.is_official,
-        is_featured=battle.is_featured, featured_order=battle.featured_order,
+        is_featured=battle.is_featured, is_quick=battle.is_quick, featured_order=battle.featured_order,
         is_hidden_from_discovery=battle.is_hidden_from_discovery, curation_note=battle.curation_note,
         players_count=players, follower_count=followers, created_at=battle.created_at,
     )
@@ -57,6 +57,7 @@ def _row(battle: Battle, creator_username: str | None, players: int, followers: 
 def _curation(battle: Battle) -> dict:
     return {
         "is_featured": battle.is_featured,
+        "is_quick": battle.is_quick,
         "featured_order": battle.featured_order,
         "is_hidden_from_discovery": battle.is_hidden_from_discovery,
         "is_official": battle.is_official,
@@ -119,6 +120,10 @@ class AdminBattleService:
         )
         return [_row(*r) for r in (await self.db.execute(stmt)).all()]
 
+    async def quick(self) -> AdminBattleRow | None:
+        row = (await self.db.execute(self._select().where(Battle.is_quick.is_(True)))).first()
+        return _row(*row) if row else None
+
     async def _max_featured_order(self) -> int:
         return (
             await self.db.execute(
@@ -129,11 +134,41 @@ class AdminBattleService:
     async def update(
         self, admin: AdminAccount, battle_id: uuid.UUID, payload: AdminBattleUpdate, request: Request | None = None
     ) -> AdminBattleRow:
-        battle = await self.db.get(Battle, battle_id)
+        # Serialize quick-battle selections, including when there was no previous selection.
+        if payload.is_quick is True:
+            await self.db.execute(select(func.pg_advisory_xact_lock(82734192)))
+        battle = await self.db.get(Battle, battle_id, with_for_update=True)
         if battle is None or battle.status == "draft":
             raise NotFoundError("Battle not found")
         before = _curation(battle)
         fields = payload.model_fields_set
+
+        if payload.is_quick is True:
+            hidden = payload.is_hidden_from_discovery
+            if (battle.mode != "pool" or battle.visibility != "public" or battle.status != "active"
+                    or (battle.is_hidden_from_discovery if hidden is None else hidden)):
+                raise ValidationError("Only a visible, public, active winner-stays battle can be quick")
+            participant_count = (await self.db.execute(
+                select(func.count()).select_from(BattleParticipant).where(BattleParticipant.battle_id == battle.id)
+            )).scalar_one()
+            if participant_count < 2:
+                raise ValidationError("A quick battle needs at least two participants")
+            previous = (await self.db.execute(
+                select(Battle).where(Battle.is_quick.is_(True), Battle.id != battle.id)
+            )).scalar_one_or_none()
+            if previous is not None:
+                previous.is_quick = False
+                previous.curated_by_admin_id = admin.id
+                await self.db.flush()
+                await AuditLogService(self.db).record(
+                    admin, "battle.update", "battle", previous.id,
+                    before={"is_quick": True}, after={"is_quick": False}, request=request,
+                )
+            battle.is_quick = True
+            battle.curated_by_admin_id = admin.id
+        elif payload.is_quick is False:
+            battle.is_quick = False
+            battle.curated_by_admin_id = admin.id
 
         if payload.is_featured is True and not battle.is_featured:
             # only a public, running winner-stays battle can play on the home page
@@ -155,6 +190,8 @@ class AdminBattleService:
 
         if payload.is_hidden_from_discovery is not None:
             battle.is_hidden_from_discovery = payload.is_hidden_from_discovery
+            if battle.is_hidden_from_discovery:
+                battle.is_quick = False
             battle.curated_by_admin_id = admin.id
         if payload.is_official is not None:
             battle.is_official = payload.is_official
@@ -173,12 +210,13 @@ class AdminBattleService:
         return await self._one(battle_id)
 
     async def archive(self, admin: AdminAccount, battle_id: uuid.UUID, request: Request | None = None) -> AdminBattleRow:
-        battle = await self.db.get(Battle, battle_id)
+        battle = await self.db.get(Battle, battle_id, with_for_update=True)
         if battle is None or battle.status == "draft":
             raise NotFoundError("Battle not found")
         before = _curation(battle)
         battle.status = "archived"
         battle.visibility = "unlisted"
+        battle.is_quick = False
         battle.is_featured = False
         battle.featured_at = None
         battle.featured_order = None

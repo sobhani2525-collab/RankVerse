@@ -140,3 +140,61 @@ async def test_featured_random_returns_a_playable_battle(client, db_session, aut
     assert seen == {first, second}
     # asking for "another one" avoids the slug just played
     assert (await client.get(f"{URL}/featured/random", params={"exclude": first})).json()["data"]["slug"] == second
+
+
+async def test_quick_battle_selection_is_independent_and_replaces_previous(client, db_session, auth_headers, admin_headers):
+    entities = await _entities(db_session, 4)
+    first = await _pool(client, auth_headers, entities, "اول")
+    second = await _pool(client, auth_headers, entities, "دوم")
+    ids = {s: await _battle_id(db_session, s) for s in (first, second)}
+
+    assert (await client.get(f"{ADMIN_URL}/quick")).status_code == 401
+    assert (await client.get(f"{URL}/quick")).json()["data"] is None
+    await client.patch(f"{ADMIN_URL}/{ids[first]}", json={"is_featured": True}, headers=admin_headers)
+    assert (await client.get(f"{URL}/quick")).json()["data"]["slug"] == first
+
+    r = await client.patch(f"{ADMIN_URL}/{ids[second]}", json={"is_quick": True}, headers=admin_headers)
+    assert r.status_code == 200 and r.json()["data"]["is_quick"] is True
+    assert r.json()["data"]["is_featured"] is False
+    assert (await client.get(f"{ADMIN_URL}/quick", headers=admin_headers)).json()["data"]["slug"] == second
+    assert (await client.get(f"{URL}/quick")).json()["data"]["slug"] == second
+    assert (await client.get(f"{URL}/featured/random")).json()["data"]["slug"] == first
+
+    r = await client.patch(f"{ADMIN_URL}/{ids[first]}", json={"is_quick": True}, headers=admin_headers)
+    assert r.status_code == 200
+    assert (await client.get(f"{URL}/quick")).json()["data"]["slug"] == first
+    rows = (await client.get(ADMIN_URL, headers=admin_headers)).json()["data"]
+    assert [row["slug"] for row in rows if row["is_quick"]] == [first]
+    await client.patch(f"{ADMIN_URL}/{ids[first]}", json={"is_quick": False}, headers=admin_headers)
+    assert (await client.get(f"{ADMIN_URL}/quick", headers=admin_headers)).json()["data"] is None
+    assert (await client.get(f"{URL}/quick")).json()["data"]["slug"] == first
+
+
+async def test_quick_battle_cannot_be_hidden_or_archived(client, db_session, auth_headers, admin_headers):
+    entities = await _entities(db_session, 4)
+    slug = await _pool(client, auth_headers, entities)
+    battle_id = await _battle_id(db_session, slug)
+    url = f"{ADMIN_URL}/{battle_id}"
+    assert (await client.patch(url, json={"is_quick": True}, headers=admin_headers)).status_code == 200
+    r = await client.patch(url, json={"is_hidden_from_discovery": True}, headers=admin_headers)
+    assert r.json()["data"]["is_quick"] is False
+    assert (await client.get(f"{URL}/quick")).json()["data"] is None
+    assert (await client.patch(url, json={"is_quick": True}, headers=admin_headers)).status_code == 400
+    await client.patch(url, json={"is_hidden_from_discovery": False}, headers=admin_headers)
+    assert (await client.patch(url, json={"is_quick": True}, headers=admin_headers)).status_code == 200
+    r = await client.delete(url, headers=admin_headers)
+    assert r.json()["data"]["is_quick"] is False
+    assert (await client.get(f"{URL}/quick")).json()["data"] is None
+    assert (await client.patch(url, json={"is_quick": True}, headers=admin_headers)).status_code == 400
+
+
+async def test_quick_battle_respects_owner_visibility(client, db_session, auth_headers, admin_headers):
+    entities = await _entities(db_session, 4)
+    slug = await _pool(client, auth_headers, entities)
+    battle_id = await _battle_id(db_session, slug)
+    url = f"{ADMIN_URL}/{battle_id}"
+    assert (await client.patch(url, json={"is_quick": True}, headers=admin_headers)).status_code == 200
+    assert (await client.post(f"{URL}/{slug}/visibility", json={"visibility": "unlisted"}, headers=auth_headers)).status_code == 200
+    assert (await client.get(f"{URL}/quick")).json()["data"] is None
+    assert (await client.get(f"{ADMIN_URL}/quick", headers=admin_headers)).json()["data"] is None
+    assert (await client.patch(url, json={"is_quick": True}, headers=admin_headers)).status_code == 400

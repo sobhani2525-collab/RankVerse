@@ -174,6 +174,8 @@ async def set_visibility(db: AsyncSession, battle: Battle, visibility: str) -> B
     if visibility not in ("unlisted", "public"):
         raise _bad("دسترسی نامعتبر است")
     battle.visibility = visibility
+    if visibility != "public":
+        battle.is_quick = False
     await db.flush()
     return battle
 
@@ -187,6 +189,7 @@ async def delete_battle(db: AsyncSession, battle: Battle) -> str:
         return "deleted"
     battle.status = "archived"
     battle.visibility = "unlisted"
+    battle.is_quick = False
     await db.flush()
     return "archived"
 

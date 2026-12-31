@@ -228,6 +228,25 @@ async def featured_random_battle(
     return envelope(data=await views.battle_detail(db, battle, user.id if user else None))
 
 
+@router.get("/quick")
+async def quick_battle(
+    user: User | None = Depends(get_current_user_optional),
+    db: AsyncSession = Depends(get_db),
+):
+    """The home-page first run: prefer the admin selection, otherwise keep the random featured behaviour."""
+    battle = (await db.execute(
+        select(Battle).where(
+            Battle.is_quick.is_(True), Battle.is_hidden_from_discovery.is_(False),
+            Battle.mode == "pool", Battle.visibility == "public", Battle.status == "active",
+        )
+    )).scalar_one_or_none()
+    if battle is not None:
+        detail = await views.battle_detail(db, battle, user.id if user else None)
+        if len(detail["participants"]) >= 2:
+            return envelope(data=detail)
+    return await featured_random_battle(exclude=None, user=user, db=db)
+
+
 @router.get("/mine")
 async def my_battles(
     tab: Literal["draft", "active", "completed", "following", "played"] = "active",

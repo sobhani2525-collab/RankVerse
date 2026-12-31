@@ -26,6 +26,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -49,6 +50,7 @@ class Battle(Base):
         Index("ix_battles_public_listing", "visibility", "status", "created_at"),
         Index("ix_battles_active_due", "status", "current_round"),
         Index("ix_battles_featured", "is_featured", "featured_order"),
+        Index("uq_battles_quick", "is_quick", unique=True, postgresql_where=text("is_quick")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -82,6 +84,7 @@ class Battle(Base):
     # battles are pinned in order (one of them plays on the home page); hidden ones stay reachable
     # by link and for their creator but leave every listing.
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
+    is_quick: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
     featured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     featured_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_hidden_from_discovery: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
