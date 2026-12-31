@@ -98,6 +98,10 @@ async def record_pick(
 
 
 async def _apply_score(db: AsyncSession, battle: Battle, pick: BattlePick, user_id: uuid.UUID) -> None:
+    # A mixed thematic question is not a film or TV ranking comparison.
+    # Keep all choices and standings, but never move either global Elo ladder.
+    if battle.entity_type == "mixed":
+        return
     weight = battle_weight(battle)
     if weight <= 0 or (battle.creator_id is not None and user_id == battle.creator_id):
         return

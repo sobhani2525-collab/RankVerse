@@ -83,3 +83,24 @@ it("shows the winner inside the existing play area and hides vote controls", asy
   fireEvent.click(screen.getByRole("button", { name: "بستن" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it("plays five pairings for a six-entry mixed pool and finishes on a series", async () => {
+  getToken.mockReturnValue("viewer-token");
+  pick.mockReset().mockResolvedValue({ recorded: true, champion_votes: 0, challenger_votes: 1 });
+  const entrants = ["Jumanji", "Squid Game", "Alice in Borderland", "Hunger Games", "Escape Room", "Maze Runner"];
+  const participants = entrants.map((title, index) => ({
+    id: String(index), slug: String(index), title, title_fa: null,
+    entity_type: index === 1 || index === 2 ? "tv_series" : "movie", poster_url: null,
+  }));
+  render(<FeaturedBattleRun battle={{ ...battle, entity_type: "mixed", bracket_size: 6, participants }} compact />);
+  fireEvent.click(screen.getByRole("button", { name: "انتخاب Squid Game" }));
+  for (const challenger of entrants.slice(2)) {
+    expect(await screen.findByRole("button", { name: `انتخاب ${challenger}` }, { timeout: 2500 })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "انتخاب Squid Game" }));
+  }
+  expect(await screen.findByText("برنده", {}, { timeout: 3000 })).toBeVisible();
+  expect(pick).toHaveBeenCalledTimes(5);
+  expect(pick).toHaveBeenLastCalledWith("viewer-token", battle.slug, {
+    champion_id: "1", challenger_id: "5", winner_id: "1",
+  });
+}, 20000);

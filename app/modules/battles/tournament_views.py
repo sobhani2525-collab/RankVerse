@@ -50,7 +50,7 @@ def battle_summary(battle: Battle, viewer_id: uuid.UUID | None) -> dict:
         "is_featured": battle.is_featured,
         "round_duration_seconds": battle.round_duration_seconds,
         "current_round": battle.current_round,
-        "total_rounds": bracket.total_rounds(battle.bracket_size),
+        "total_rounds": battle.bracket_size - 1 if battle.mode == "pool" and battle.bracket_size == 6 else bracket.total_rounds(battle.bracket_size),
         "started_at": battle.started_at,
         "completed_at": battle.completed_at,
         "created_at": battle.created_at,

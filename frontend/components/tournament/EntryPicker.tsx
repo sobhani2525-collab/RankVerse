@@ -5,7 +5,7 @@ import { searchEntities } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { displayTitle, distinctFa } from "@/lib/title";
 import { toFaDigits } from "@/lib/format-number";
-import { CandidateEntity, GenreOption, TournamentEntity, TournamentEntityType, tournamentApi } from "@/lib/tournament";
+import { acceptsBattleEntry, CandidateEntity, GenreOption, TournamentEntity, TournamentEntityType, tournamentApi } from "@/lib/tournament";
 import Poster from "./Poster";
 
 const ROLES = [
@@ -108,7 +108,7 @@ export default function EntryPicker({
     search();
   }, [search]);
 
-  const available = (results ?? []).filter((r) => !selectedIds.includes(r.id));
+  const available = (results ?? []).filter((r) => acceptsBattleEntry(entityType, r.entity_type) && !selectedIds.includes(r.id));
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-4">
@@ -238,6 +238,7 @@ export default function EntryPicker({
                   ) : (
                     <p className="mt-1 line-clamp-1 text-xs text-ink-dim">{r.title}</p>
                   )}
+                  {entityType === "mixed" && <p className="text-[10px] text-gold">{r.entity_type === "tv_series" ? "سریال" : "فیلم"}</p>}
                   {r.year && <p className="num text-[10px] text-muted">{toFaDigits(r.year)}</p>}
                 </button>
               ))}

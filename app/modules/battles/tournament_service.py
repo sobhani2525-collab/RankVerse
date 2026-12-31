@@ -41,10 +41,12 @@ def _bad(detail: str, code: int = 400) -> RankVerseError:
 
 
 def validate_entities_compatible(entities: list[Entity], entity_type: str) -> None:
-    """All entrants must share the battle's entity_type. This is the one place
-    the same-type rule lives: to allow mixed brackets later, relax it here."""
+    """Mixed pools admit only film and TV; other battles remain same-type."""
+    allowed = {"movie", "tv_series"} if entity_type == "mixed" else {entity_type}
     for entity in entities:
-        if entity.entity_type != entity_type:
+        if entity.entity_type not in allowed:
+            if entity_type == "mixed":
+                raise _bad("نبرد ترکیبی فقط فیلم و سریال می‌پذیرد")
             raise _bad(
                 f"همهٔ گزینه‌ها باید از نوع «{ {'movie': 'فیلم', 'tv_series': 'سریال'}.get(entity_type, entity_type) }» باشند"
             )
@@ -99,6 +101,8 @@ async def publish(
 ) -> Battle:
     """Draft -> active: fix the seeding, create every match, open round 1."""
     battle = await lock_battle(db, battle.id)
+    if battle.mode != "tournament" or battle.entity_type == "mixed" or battle.bracket_size not in bracket.BRACKET_SIZES:
+        raise _bad("نبرد حذفی فقط گزینه‌های هم‌نوع و اندازهٔ ۴، ۸ یا ۱۶ می‌پذیرد")
     if battle.status != "draft":
         raise _bad("فقط پیش‌نویس قابل انتشار است")
     if visibility not in ("unlisted", "public"):

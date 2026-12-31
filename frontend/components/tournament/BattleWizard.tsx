@@ -7,6 +7,7 @@ import { useAuthGate } from "@/contexts/AuthGateContext";
 import { toFaDigits } from "@/lib/format-number";
 import {
   BracketSize,
+  acceptsBattleEntry,
   ENTITY_TYPE_LABELS,
   TournamentEntity,
   TournamentEntityType,
@@ -17,7 +18,7 @@ import EntryPicker from "./EntryPicker";
 import Poster from "./Poster";
 
 const STEPS = ["اطلاعات اولیه", "افزودن گزینه‌ها"];
-const SIZES: BracketSize[] = [4, 8, 16];
+const SIZES: BracketSize[] = [4, 6, 8, 16];
 const FIELD = "w-full rounded-lg border border-border bg-surface2 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold/60";
 
 function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -103,7 +104,7 @@ export default function BattleWizard() {
         setSlug(created.slug);
       }
       // Mirror what the server does on a structural change.
-      setEntries((prev) => prev.filter((e) => e.entity_type === entityType).slice(0, size));
+      setEntries((prev) => prev.filter((e) => acceptsBattleEntry(entityType, e.entity_type)).slice(0, size));
       setStep(1);
     });
 
@@ -115,12 +116,14 @@ export default function BattleWizard() {
     });
 
   const full = entries.length >= size;
-  const add = (e: TournamentEntity) => !full && !entries.some((x) => x.id === e.id) && setEntries((p) => [...p, e]);
+  const add = (e: TournamentEntity) => acceptsBattleEntry(entityType, e.entity_type) && setEntries((p) => p.length < size && !p.some((x) => x.id === e.id) ? [...p, e] : p);
   const addMany = (list: TournamentEntity[]) =>
     setEntries((p) => {
       const ids = new Set(p.map((x) => x.id));
       const next = [...p];
-      for (const e of list) if (next.length < size && !ids.has(e.id)) next.push(e);
+      for (const e of list) {
+        if (next.length < size && !ids.has(e.id) && acceptsBattleEntry(entityType, e.entity_type)) { next.push(e); ids.add(e.id); }
+      }
       return next;
     });
   return (
@@ -154,17 +157,18 @@ export default function BattleWizard() {
           </label>
           <div>
             <span className="mb-1.5 block text-sm text-ink-dim">نوع گزینه‌ها</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(Object.keys(ENTITY_TYPE_LABELS) as TournamentEntityType[]).map((t) => (
                 <Choice key={t} active={entityType === t} onClick={() => setEntityType(t)}>
                   {ENTITY_TYPE_LABELS[t]}
                 </Choice>
               ))}
             </div>
+            {entityType === "mixed" && <p className="mt-2 text-xs text-muted">انتخاب‌ها فقط در نتیجهٔ همین نبرد محاسبه می‌شوند، نه در رتبه‌بندی کلی فیلم و سریال.</p>}
           </div>
           <div>
             <span className="mb-1.5 block text-sm text-ink-dim">تعداد گزینه‌ها</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {SIZES.map((s) => (
                 <Choice key={s} active={size === s} onClick={() => setSize(s)}>
                   {toFaDigits(s)} گزینه
@@ -218,6 +222,7 @@ export default function BattleWizard() {
                           {e.title}
                         </p>
                       )}
+                      {entityType === "mixed" && <span className="text-xs text-gold">{e.entity_type === "tv_series" ? "سریال" : "فیلم"}</span>}
                       {e.year ? <p className="num text-right text-xs text-muted" dir="rtl">{toFaDigits(e.year)}</p> : null}
                     </div>
                   </li>

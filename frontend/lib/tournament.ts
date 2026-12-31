@@ -5,14 +5,19 @@ import type { Envelope } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
 
-export type TournamentEntityType = "movie" | "tv_series";
-export type BracketSize = 4 | 8 | 16;
+export type TournamentEntityType = "movie" | "tv_series" | "mixed";
+export type BracketSize = 4 | 6 | 8 | 16;
+
+export function acceptsBattleEntry(battleType: TournamentEntityType, entryType: string): boolean {
+  return battleType === "mixed" ? entryType === "movie" || entryType === "tv_series" : entryType === battleType;
+}
 export type TournamentStatus = "draft" | "active" | "completed" | "archived";
 export type TournamentVisibility = "draft" | "unlisted" | "public";
 
 export const ENTITY_TYPE_LABELS: Record<TournamentEntityType, string> = {
   movie: "فیلم",
   tv_series: "سریال",
+  mixed: "فیلم و سریال",
 };
 
 export const DURATION_OPTIONS: { label: string; seconds: number | null }[] = [

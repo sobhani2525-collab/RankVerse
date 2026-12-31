@@ -446,3 +446,62 @@ async def test_sitemap_lists_only_public_discoverable_pools(client, db_session, 
     assert public in slugs
     assert not {unlisted, hidden, draft} & set(slugs)
     assert all(r["updated_at"] for r in rows)
+
+
+async def test_mixed_pool_six_titles_candidates_public_play_and_no_global_elo(client, db_session, auth_headers):
+    movies = await _entities(db_session, 4)
+    series = await _entities(db_session, 2, "tv_series")
+    person = (await _entities(db_session, 1, "person"))[0]
+    entries = [movies[0], series[0], series[1], *movies[1:]]
+    result = await client.get(f"{URL}/candidates", params={"entity_type": "mixed", "q": "t"}, headers=auth_headers)
+    assert result.status_code == 200, result.text
+    assert {item["id"] for item in result.json()["data"]} == {str(e.id) for e in entries}
+    r = await client.post(URL, json={"title": "فقط یه جون داری!", "entity_type": "mixed", "bracket_size": 6}, headers=auth_headers)
+    assert r.status_code == 201, r.text
+    slug = r.json()["data"]["slug"]
+    draft = await client.get(f"{URL}/{slug}", headers=auth_headers)
+    assert draft.json()["data"]["bracket_size"] == 6
+    # Reject people and incomplete/duplicate pools.
+    bad = await client.put(f"{URL}/{slug}/entries", json={"entity_ids": [str(person.id)]}, headers=auth_headers)
+    assert bad.status_code == 400
+    r = await client.put(f"{URL}/{slug}/entries", json={"entity_ids": [str(e.id) for e in entries[:5]]}, headers=auth_headers)
+    assert r.status_code == 200, r.text
+    assert (await client.post(f"{URL}/{slug}/publish", json={"visibility": "public"}, headers=auth_headers)).status_code == 400
+    r = await client.put(f"{URL}/{slug}/entries", json={"entity_ids": [str(e.id) for e in entries]}, headers=auth_headers)
+    assert r.status_code == 200, r.text
+    r = await client.post(f"{URL}/{slug}/publish", json={"visibility": "public"}, headers=auth_headers)
+    assert r.status_code == 200, r.text
+    d = (await client.get(f"{URL}/{slug}")).json()["data"]
+    assert d["status"] == "active" and d["entity_type"] == "mixed" and d["bracket_size"] == 6
+    assert d["rounds"] == [] and d["total_rounds"] == 5
+    assert [p["id"] for p in d["participants"]] == [str(e.id) for e in entries]
+    assert [p["entity_type"] for p in d["participants"]] == [e.entity_type for e in entries]
+    assert [b["slug"] for b in (await client.get(URL, params={"entity_type": "mixed"})).json()["data"]] == [slug]
+    other = await _other_user(db_session)
+    a = entries[0]
+    for b in entries[1:]:
+        picked = await client.post(f"{URL}/{slug}/picks", headers=other, json={
+            "champion_id": str(a.id), "challenger_id": str(b.id), "winner_id": str(a.id),
+        })
+        assert picked.status_code == 200, picked.text
+    d = (await client.get(f"{URL}/{slug}", headers=other)).json()["data"]
+    assert d["total_picks"] == 5 and d["my_pick_count"] == 5
+    assert d["leaderboard"][0]["entity_id"] == str(a.id) and d["leaderboard"][0]["wins"] == 5
+    # Even same-kind duels within a mixed thematic battle do not alter rankings.
+    for entry in entries:
+        assert await _elo_of(db_session, entry) == (1200.0, 0)
+
+
+async def test_legacy_elimination_rejects_six_and_mixed_while_pool_supports_six(client, auth_headers):
+    for entity_type, size in [("movie", 6), ("mixed", 4), ("mixed", 6)]:
+        result = await client.post(URL, headers=auth_headers, json={
+            "title": "نبرد حذفی", "mode": "tournament", "entity_type": entity_type, "bracket_size": size,
+        })
+        assert result.status_code == 400, result.text
+    r = await client.post(URL, headers=auth_headers, json={
+        "title": "نبرد شش فیلم", "entity_type": "movie", "bracket_size": 6,
+    })
+    assert r.status_code == 201, r.text
+    slug = r.json()["data"]["slug"]
+    r = await client.patch(f"{URL}/{slug}", headers=auth_headers, json={"entity_type": "mixed", "bracket_size": 8})
+    assert r.status_code == 200 and r.json()["data"]["entity_type"] == "mixed"

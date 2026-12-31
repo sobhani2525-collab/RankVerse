@@ -35,7 +35,7 @@ router = APIRouter(prefix="/battles", tags=["tournament-battles"])
 # Outside the /battles prefix so it sits beside /sitemap/lists and /sitemap/entities.
 sitemap_router = APIRouter(tags=["tournament-battles"])
 
-EntityType = Literal["movie", "tv_series"]
+EntityType = Literal["movie", "tv_series", "mixed"]
 
 
 def _now() -> datetime:
@@ -47,7 +47,7 @@ class BattleCreate(BaseModel):
     description: str | None = Field(None, max_length=2000)
     cover_url: str | None = Field(None, max_length=500)
     entity_type: EntityType
-    bracket_size: Literal[4, 8, 16]
+    bracket_size: Literal[4, 6, 8, 16]
     # "pool" = custom "winner stays" battle (the live format); "tournament" = parked elimination bracket
     mode: Literal["pool", "tournament"] = "pool"
 
@@ -57,7 +57,7 @@ class BattleUpdate(BaseModel):
     description: str | None = Field(None, max_length=2000)
     cover_url: str | None = Field(None, max_length=500)
     entity_type: EntityType | None = None
-    bracket_size: Literal[4, 8, 16] | None = None
+    bracket_size: Literal[4, 6, 8, 16] | None = None
 
 
 class EntriesPayload(BaseModel):

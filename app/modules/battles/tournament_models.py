@@ -40,7 +40,8 @@ MATCH_STATUSES = ("pending", "open", "closed")
 class Battle(Base):
     __tablename__ = "battles"
     __table_args__ = (
-        CheckConstraint("bracket_size IN (4, 8, 16)", name="ck_battles_bracket_size"),
+        CheckConstraint("bracket_size IN (4, 8, 16) OR (mode = 'pool' AND bracket_size = 6)", name="ck_battles_bracket_size"),
+        CheckConstraint("entity_type <> 'mixed' OR mode = 'pool'", name="ck_battles_mixed_pool"),
         CheckConstraint("visibility IN ('draft', 'unlisted', 'public')", name="ck_battles_visibility"),
         CheckConstraint("status IN ('draft', 'active', 'completed', 'archived')", name="ck_battles_status"),
         CheckConstraint("mode IN ('tournament', 'pool')", name="ck_battles_mode"),

@@ -40,7 +40,7 @@ async def find_candidates(
     limit: int,
     offset: int,
 ) -> tuple[list[dict], int]:
-    conditions = [Entity.entity_type == entity_type]
+    conditions = [Entity.entity_type.in_(("movie", "tv_series")) if entity_type == "mixed" else Entity.entity_type == entity_type]
     if person_slug:
         roles = PEOPLE_ROLE_TYPES.get(person_role, PEOPLE_ROLE_TYPES["all"])
         conditions.append(Entity.id.in_(_linked_to(roles, person_slug, "person")))

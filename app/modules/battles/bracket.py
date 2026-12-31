@@ -9,6 +9,7 @@ import random
 import uuid
 
 BRACKET_SIZES = (4, 8, 16)
+POOL_SIZES = (4, 6, 8, 16)
 
 
 def total_rounds(size: int) -> int:

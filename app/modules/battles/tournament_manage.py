@@ -43,12 +43,21 @@ def validate_title(title: str) -> str:
     return title
 
 
+def validate_structure(mode: str, entity_type: str, size: int) -> None:
+    if entity_type not in ("movie", "tv_series", "mixed"):
+        raise _bad("نوع گزینه‌ها نامعتبر است")
+    if mode == "pool":
+        if size not in bracket.POOL_SIZES:
+            raise _bad("اندازهٔ نبرد باید ۴، ۶، ۸ یا ۱۶ باشد")
+    elif size not in bracket.BRACKET_SIZES or entity_type == "mixed":
+        raise _bad("نبرد حذفی فقط ۴، ۸ یا ۱۶ گزینهٔ هم‌نوع می‌پذیرد")
+
+
 async def create_draft(
     db: AsyncSession, user_id: uuid.UUID, *, title: str, description: str | None,
     cover_url: str | None, entity_type: str, bracket_size: int, now: datetime, mode: str = "pool",
 ) -> Battle:
-    if bracket_size not in bracket.BRACKET_SIZES:
-        raise _bad("اندازهٔ نبرد باید ۴، ۸ یا ۱۶ باشد")
+    validate_structure(mode, entity_type, bracket_size)
     recent = (
         await db.execute(
             select(func.count()).select_from(Battle).where(
@@ -99,17 +108,18 @@ async def update_details(db: AsyncSession, battle: Battle, fields: dict) -> Batt
     if "cover_url" in fields:
         battle.cover_url = fields["cover_url"] or None
     if structural:
+        new_size = structural.get("bracket_size", battle.bracket_size)
+        new_type = structural.get("entity_type", battle.entity_type)
+        validate_structure(battle.mode, new_type, new_size)
         entries = await participants_in_order(db, battle.id)
-        if "bracket_size" in structural:
-            if structural["bracket_size"] not in bracket.BRACKET_SIZES:
-                raise _bad("اندازهٔ نبرد باید ۴، ۸ یا ۱۶ باشد")
-            battle.bracket_size = structural["bracket_size"]
-            for extra in entries[battle.bracket_size:]:
-                await db.delete(extra)
-        if "entity_type" in structural and structural["entity_type"] != battle.entity_type:
-            battle.entity_type = structural["entity_type"]
+        if new_type != battle.entity_type:
             for row in entries:
                 await db.delete(row)
+        elif new_size < battle.bracket_size:
+            for extra in entries[new_size:]:
+                await db.delete(extra)
+        battle.bracket_size = new_size
+        battle.entity_type = new_type
     await db.flush()
     return battle
 

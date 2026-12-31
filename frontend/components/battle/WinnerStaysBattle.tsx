@@ -115,19 +115,20 @@ export default function WinnerStaysBattle({
     if (!storyBlob.current) {
       const series = championItem.entity_type === "tv_series";
       const kind = series ? "سریال" : "فیلم";
+      const mixed = category === "mixed";
       const p = storyCredit(championItem)
         .then((credit) =>
           renderStoryCard({
             posterPath: championItem.poster_path,
             title: distinctFa(championItem) || championItem.title,
             subtitle: distinctFa(championItem) ? championItem.title : null,
-            heading: series ? "نبرد سریال‌های برگزیده" : "نبرد فیلم‌های برگزیده",
+            heading: mixed ? "نبرد فیلم و سریال" : series ? "نبرد سریال‌های برگزیده" : "نبرد فیلم‌های برگزیده",
             themeLine: storyName ? `انتخاب نهایی من در نبرد «${storyName}»` : storyFallback ?? "انتخاب نهایی من",
             year: championItem.year,
             credit,
             posterBadge: "برنده",
-            stepsTitle: `نبرد ${kind}‌ها چطور بازی می‌شود؟`,
-            steps: [`دو ${kind} می‌بینی`, "یکی را انتخاب می‌کنی", "ادامه بده تا برنده معلوم بشه"],
+            stepsTitle: mixed ? "نبرد فیلم و سریال چطور بازی می‌شود؟" : `نبرد ${kind}‌ها چطور بازی می‌شود؟`,
+            steps: [mixed ? "دو اثر می‌بینی" : `دو ${kind} می‌بینی`, "یکی را انتخاب می‌کنی", "ادامه بده تا برنده معلوم بشه"],
           })
         )
         .catch(() => null);
@@ -137,7 +138,7 @@ export default function WinnerStaysBattle({
       });
     }
     return storyBlob.current;
-  }, [championItem, storyName, storyFallback]);
+  }, [championItem, storyName, storyFallback, category]);
   const [storyError, setStoryError] = useState<string | null>(null);
   const [storyBusy, setStoryBusy] = useState(false);
   async function downloadStory() {
