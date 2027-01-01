@@ -37,6 +37,7 @@ from app.modules.daily_battle import models as _daily_battle_models  # noqa: F40
 from app.modules.admin import models as _admin_models  # noqa: F401
 from app.modules.taste import models as _taste_models  # noqa: F401
 from app.modules.watch import models as _watch_models  # noqa: F401
+from app.modules.short_links import models as _short_link_models  # noqa: F401
 from app.modules.notifications import models as _notifications_models  # noqa: F401
 from app.modules.alerts import models as _alerts_models  # noqa: F401
 from app.modules.contact import models as _contact_models  # noqa: F401

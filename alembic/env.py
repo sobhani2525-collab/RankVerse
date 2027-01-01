@@ -18,6 +18,7 @@ from app.modules.battles import tournament_models as tournament_models  # noqa
 from app.modules.daily_battle import models as daily_battle_models  # noqa
 from app.modules.admin import models as admin_models  # noqa
 from app.modules.watch import models as watch_models  # noqa
+from app.modules.short_links import models as short_link_models  # noqa
 from app.modules.notifications import models as notifications_models  # noqa
 from app.modules.alerts import models as alerts_models  # noqa
 from app.modules.contact import models as contact_models  # noqa

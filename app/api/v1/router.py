@@ -29,6 +29,7 @@ from app.modules.daily_battle.router import router as daily_battle_router
 from app.modules.daily_battle.admin_router import router as admin_daily_battle_router
 from app.modules.battles.admin_router import router as admin_battles_router
 from app.modules.admin.watch_router import router as admin_watch_router
+from app.modules.short_links.router import admin_router as admin_short_links_router, router as short_links_router
 from app.modules.watch.router import router as watch_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.alerts.router import router as alerts_router
@@ -50,6 +51,8 @@ api_router.include_router(admin_seo_router)
 api_router.include_router(admin_ingestion_router)
 api_router.include_router(admin_algorithms_router)
 api_router.include_router(admin_watch_router)
+api_router.include_router(admin_short_links_router)
+api_router.include_router(short_links_router)
 api_router.include_router(watch_router)
 api_router.include_router(notifications_router)
 api_router.include_router(alerts_router)
